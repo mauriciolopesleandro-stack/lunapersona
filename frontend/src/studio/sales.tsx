@@ -75,7 +75,7 @@ export interface Status {
   callVideo?: CallVideoStatus | null;
   cardLink?: string | null; // cartao pelo Tribute (27/11)
   cardPrice?: string;
-  brinde?: { kind: string; at: string } | null; // brinde dos 1.000 seguidores (29/11)
+  brinde?: { kind: string; at: string; until?: string | null } | null; // brinde dos 1.000 seguidores (29/11)
 }
 interface Chamada {
   id: string;
@@ -110,13 +110,14 @@ interface CallVideoStatus {
   defaults: { pt: string; en: string };
 }
 
-function BrindePanel({ brinde, busy, run }: { brinde: { kind: string; at: string }; busy: string | null; run: (key: string, body: object, done?: string) => Promise<boolean> }) {
+function BrindePanel({ brinde, busy, run }: { brinde: { kind: string; at: string; until?: string | null }; busy: string | null; run: (key: string, body: object, done?: string) => Promise<boolean> }) {
   return (
     <section className="st-panel st-settings">
       <h2>🎁 Brinde ligado</h2>
       <p className="st-hint">
         Quem confirma +18 no bot (ou já é fã e abre o link t.me/…?start=brinde) recebe uma vez o {brinde.kind === "video" ? "vídeo" : "foto"} de brinde, sem borrão,
-        antes dos pacotes. Ligado em {new Date(brinde.at).toLocaleString("pt-BR")}.
+        antes dos pacotes. Ligado em {new Date(brinde.at).toLocaleString("pt-BR")}
+        {brinde.until ? `, vale até ${new Date(brinde.until).toLocaleString("pt-BR")} (depois some sozinho)` : ", sem prazo"}.
       </p>
       <button type="button" className="st-btn" disabled={busy !== null} onClick={() => run("brinde-clear", { action: "brinde-clear" }, "Brinde desligado.")}>
         {busy === "brinde-clear" ? "Desligando..." : "Desligar brinde"}

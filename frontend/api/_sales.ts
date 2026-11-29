@@ -437,7 +437,7 @@ async function status() {
     cardLink: await (async () => (await import("./_sales_card.js")).cardLink())().catch(() => null),
     cardPrice: await (async () => (await import("./_sales_card.js")).cardPrice())().catch(() => "$6.99/month"),
     // brinde dos 1.000 seguidores (29/11)
-    brinde: await (async () => { const b = await (await import("./_sales_brinde.js")).brinde(); return b ? { kind: b.kind, at: b.at } : null; })().catch(() => null),
+    brinde: await (async () => { const b = await (await import("./_sales_brinde.js")).brinde(); return b ? { kind: b.kind, at: b.at, until: b.until ?? null } : null; })().catch(() => null),
     // video da chamada (24/11)
     callVideo: await (async () => {
       const { callVideo, broadcastStatus, DEFAULT_BROADCAST } = await import("./_sales_video.js");
@@ -756,8 +756,18 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       const path = String(body.path ?? "");
       if (!/^vendas\/previa\/[0-9a-f-]{36}\.(jpg|mp4)$/.test(path)) throw new Problem(400, "Arquivo inválido.");
       const { fileId, kind } = await storeOnTelegram(needToken(), path, "Guardado como brinde.");
-      await (await import("./_sales_brinde.js")).setBrinde({ file_id: fileId, kind, at: new Date().toISOString() });
+      const until = typeof body.until === "string" && !Number.isNaN(Date.parse(body.until)) ? body.until : null;
+      await (await import("./_sales_brinde.js")).setBrinde({ file_id: fileId, kind, at: new Date().toISOString(), until });
       await audit("brinde_ligar", "sales", null, { path });
+    } else if (body.action === "brinde-until") {
+      const { setBrindeUntil } = await import("./_sales_brinde.js");
+      try {
+        if (!(await setBrindeUntil(typeof body.until === "string" ? body.until : null))) throw new Problem(400, "Não tem brinde guardado.");
+      } catch (e) {
+        if (e instanceof Problem) throw e;
+        throw new Problem(400, e instanceof Error ? e.message : String(e));
+      }
+      await audit("brinde_prazo", "sales", null, { until: String(body.until ?? "") });
     } else if (body.action === "brinde-clear") {
       await (await import("./_sales_brinde.js")).setBrinde(null);
       await audit("brinde_tirar", "sales", null, {});
