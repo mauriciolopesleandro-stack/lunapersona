@@ -369,6 +369,8 @@ export default async function salesHook(req: IncomingMessage, res: ServerRespons
           // br / int: o fa disse onde mora (lingua e pagamento); "yes" (botao antigo): lingua do Telegram
           if (arg !== "yes") await setAbroad(fan.id, arg === "int");
           const lang: FanLang = arg === "int" ? "en" : arg === "br" ? "pt" : langOf(cb.from.language_code) ?? "pt";
+          // 29/11: brinde dos 1.000 seguidores (uma vez por fa, se ligado no estudio)
+          await (await import("./_sales_brinde.js")).sendBrinde(token, chatId, fan, lang).catch(() => false);
           // boas-vindas com o nome, a previa e os pacotes (sem pacote pronto: o menu avisa)
           if (!(await sendWelcome(token, fan, chatId, lang))) await sendMenu(token, chatId, fan, lang);
         } else {
@@ -405,6 +407,7 @@ export default async function salesHook(req: IncomingMessage, res: ServerRespons
         await dbUpdateWhere("fans", `id=eq.${fan.id}`, { adult_confirmed_at: null, cta_sent_at: null, cta_count: 0, opted_out_at: null });
         const { forgetFanLang } = await import("./_sales_lang.js");
         await forgetFanLang(fan.id);
+        await (await import("./_sales_brinde.js")).forgetBrinde(fan.id);
         await telegram(token, "sendMessage", { chat_id: msg.chat.id, text: "Pronto, você voltou a ser um fã novo 🔄 Mande /start para ver tudo do começo (suas compras de teste continuam registradas)." });
         return done();
       }
@@ -479,6 +482,7 @@ export default async function salesHook(req: IncomingMessage, res: ServerRespons
         await dbUpdateWhere("fans", `id=eq.${fan.id}`, { opted_out_at: null });
         await telegram(token, "sendMessage", { chat_id: msg.chat.id, text: "Que bom que voltou 💛 Você vai receber as novidades de novo." });
       } else {
+        if (text.startsWith("/start")) await (await import("./_sales_brinde.js")).sendBrinde(token, msg.chat.id, fan, await fanLang(fan)).catch(() => false);
         await sendMenu(token, msg.chat.id, fan);
       }
     }
