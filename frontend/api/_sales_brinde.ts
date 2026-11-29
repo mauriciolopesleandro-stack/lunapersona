@@ -13,16 +13,29 @@ export interface Brinde {
   file_id: string;
   kind: "photo" | "video";
   at: string;
+  until?: string | null; // 29/11: valido ate (ISO); depois disso o brinde some sozinho
 }
 
 export async function brinde(): Promise<Brinde | null> {
   if (!storeConfigured()) return null;
   try {
     const b = JSON.parse((await storeGet(KEY)) ?? "null");
-    return b && typeof b.file_id === "string" ? (b as Brinde) : null;
+    if (!b || typeof b.file_id !== "string") return null;
+    if (b.until && Date.now() > Date.parse(b.until)) return null; // passou do prazo
+    return b as Brinde;
   } catch {
     return null;
   }
+}
+
+// prazo do brinde que ja esta guardado (sem subir o video de novo)
+export async function setBrindeUntil(until: string | null): Promise<Brinde | null> {
+  const raw = JSON.parse((await storeGet(KEY).catch(() => null)) ?? "null");
+  if (!raw || typeof raw.file_id !== "string") return null;
+  if (until && Number.isNaN(Date.parse(until))) throw new Error("Data inválida.");
+  const b: Brinde = { ...raw, until: until || null };
+  await storeSet(KEY, JSON.stringify(b));
+  return b;
 }
 
 export async function setBrinde(b: Brinde | null): Promise<void> {
