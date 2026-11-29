@@ -436,6 +436,8 @@ async function status() {
     // cartao pelo Tribute (27/11): link da assinatura do canal VIP
     cardLink: await (async () => (await import("./_sales_card.js")).cardLink())().catch(() => null),
     cardPrice: await (async () => (await import("./_sales_card.js")).cardPrice())().catch(() => "$6.99/month"),
+    // brinde dos 1.000 seguidores (29/11)
+    brinde: await (async () => { const b = await (await import("./_sales_brinde.js")).brinde(); return b ? { kind: b.kind, at: b.at } : null; })().catch(() => null),
     // video da chamada (24/11)
     callVideo: await (async () => {
       const { callVideo, broadcastStatus, DEFAULT_BROADCAST } = await import("./_sales_video.js");
@@ -749,6 +751,16 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         await storageRemove(UPLOAD_BUCKET, [path]).catch(() => undefined);
       }
       await audit("previa_cta", "media_assets", mediaId);
+    } else if (body.action === "brinde-add") {
+      // 29/11: video/foto de brinde (sem borrao) para quem chega no bot
+      const path = String(body.path ?? "");
+      if (!/^vendas\/previa\/[0-9a-f-]{36}\.(jpg|mp4)$/.test(path)) throw new Problem(400, "Arquivo inválido.");
+      const { fileId, kind } = await storeOnTelegram(needToken(), path, "Guardado como brinde.");
+      await (await import("./_sales_brinde.js")).setBrinde({ file_id: fileId, kind, at: new Date().toISOString() });
+      await audit("brinde_ligar", "sales", null, { path });
+    } else if (body.action === "brinde-clear") {
+      await (await import("./_sales_brinde.js")).setBrinde(null);
+      await audit("brinde_tirar", "sales", null, {});
     } else if (body.action === "preview-remove") {
       const mediaId = uuid(body.media_id, "Mídia");
       await savePreviews((await previews()).filter((p) => p.media_id !== mediaId));
