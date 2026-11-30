@@ -75,6 +75,7 @@ export interface Status {
   callVideo?: CallVideoStatus | null;
   cardLink?: string | null; // cartao pelo Tribute (27/11)
   cardPrice?: string;
+  cardProducts?: Record<string, { link: string; price: string }>; // avulsos no cartao (30/11)
   brinde?: { kind: string; at: string; until?: string | null } | null; // brinde dos 1.000 seguidores (29/11)
 }
 interface Chamada {
@@ -127,7 +128,28 @@ function BrindePanel({ brinde, busy, run }: { brinde: { kind: string; at: string
 }
 
 // Video da chamada (24/11): vai na boas-vindas de todo fa novo e, uma vez, para todos que ja entraram.
-function CardLinkPanel({ link, price, busy, run }: { link: string | null; price: string; busy: string | null; run: (key: string, body: object, done?: string) => Promise<boolean> }) {
+function CardProductRow({ product, saved, busy, run }: { product: { id: string; title: string }; saved?: { link: string; price: string }; busy: string | null; run: (key: string, body: object, done?: string) => Promise<boolean> }) {
+  const [value, setValue] = useState(saved?.link ?? "");
+  const [cost, setCost] = useState(saved?.price ?? "");
+  const key = `card-product-${product.id}`;
+  return (
+    <div className="st-row">
+      <span style={{ minWidth: 140 }}>{saved ? "✅" : "▫️"} {product.title}</span>
+      <input className="st-input" placeholder="https://t.me/tribute/app?startapp=..." value={value} onChange={(e) => setValue(e.target.value)} />
+      <input className="st-input" style={{ maxWidth: 110 }} placeholder="$2.99" value={cost} onChange={(e) => setCost(e.target.value)} />
+      <button
+        type="button"
+        className="st-btn"
+        disabled={busy !== null || (value.trim() === (saved?.link ?? "") && cost.trim() === (saved?.price ?? ""))}
+        onClick={() => run(key, { action: "card-product", product_id: product.id, link: value.trim(), price: cost.trim() }, value.trim() ? "Cartão do pacote ligado." : "Cartão do pacote tirado.")}
+      >
+        {busy === key ? "Salvando..." : value.trim() ? "Salvar" : "Tirar"}
+      </button>
+    </div>
+  );
+}
+
+function CardLinkPanel({ link, price, busy, run, products, cardProducts }: { link: string | null; price: string; busy: string | null; run: (key: string, body: object, done?: string) => Promise<boolean>; products: { id: string; title: string; billing?: string; active?: boolean }[]; cardProducts: Record<string, { link: string; price: string }> }) {
   const [value, setValue] = useState(link ?? "");
   const [cost, setCost] = useState(price);
   return (
@@ -150,6 +172,14 @@ function CardLinkPanel({ link, price, busy, run }: { link: string | null; price:
           {busy === "card-link" ? "Salvando..." : value.trim() ? "Salvar link" : "Tirar botão"}
         </button>
       </div>
+      <h3>Pacotes avulsos no cartão</h3>
+      <p className="st-hint">
+        Para cada pacote, crie no Tribute um “produto digital” com as fotos/vídeo do pacote e cole o link aqui. O fã de fora vê o botão “💳 … — card $X” nos
+        pacotes e na hora de pagar; o Tribute cobra e entrega os arquivos. Apague o link para tirar.
+      </p>
+      {products.filter((p) => p.billing !== "mensal" && p.active !== false).map((p) => (
+        <CardProductRow key={p.id} product={p} saved={cardProducts[p.id]} busy={busy} run={run} />
+      ))}
     </section>
   );
 }
@@ -564,7 +594,7 @@ export function SalesPage({ onFolders }: { onFolders: () => void }) {
 
           {status.connected && <ChamadaPanel chamada={status.chamada} busy={busy} run={run} />}
           {status.connected && status.brinde && <BrindePanel brinde={status.brinde} busy={busy} run={run} />}
-          {status.connected && <CardLinkPanel link={status.cardLink ?? null} price={status.cardPrice ?? "$6.99/month"} busy={busy} run={run} />}
+          {status.connected && <CardLinkPanel link={status.cardLink ?? null} price={status.cardPrice ?? "$6.99/month"} busy={busy} run={run} products={status.products} cardProducts={status.cardProducts ?? {}} />}
           {status.connected && status.callVideo && <CallVideoPanel data={status.callVideo} busy={busy} run={run} />}
 
           <div className="st-sales-products">

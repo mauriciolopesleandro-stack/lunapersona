@@ -34,10 +34,52 @@ export async function setCardLink(link: string | null, price?: string | null): P
   await storeSet(KEY, clean);
 }
 
-// botao do cartao (so para quem e de fora do Brasil)
-export async function cardRows(): Promise<SalesButton[][]> {
+// 30/11: avulsos no cartao. Cada pacote pode ter o proprio link do Tribute
+// (produto digital: o Tribute cobra e entrega os arquivos do pacote).
+const LINK_RE = /^https:\/\/t\.me\/[A-Za-z0-9_/?=&.-]+$/;
+const prodKey = (id: string) => `luna:cartao-pacote:${id}`;
+export interface CardProduct {
+  link: string;
+  price: string;
+}
+
+export async function cardProduct(id: string): Promise<CardProduct | null> {
+  try {
+    const raw = JSON.parse((await storeGet(prodKey(id))) ?? "null");
+    return raw && typeof raw.link === "string" && LINK_RE.test(raw.link) ? { link: raw.link, price: String(raw.price ?? "") } : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function cardProducts(ids: string[]): Promise<Record<string, CardProduct>> {
+  const out: Record<string, CardProduct> = {};
+  await Promise.all(
+    ids.map(async (id) => {
+      const c = await cardProduct(id).catch(() => null);
+      if (c) out[id] = c;
+    }),
+  );
+  return out;
+}
+
+export async function setCardProduct(id: string, link: string | null, price: string | null): Promise<void> {
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("Pacote inválido.");
+  const clean = (link ?? "").trim();
+  if (!clean) return storeDelete(prodKey(id));
+  if (!LINK_RE.test(clean) || clean.length > 200) throw new Error("Cole o link do Tribute no formato https://t.me/tribute/app?startapp=...");
+  await storeSet(prodKey(id), JSON.stringify({ link: clean, price: (price ?? "").trim().slice(0, 24) }));
+}
+
+// botao do cartao (so para quem e de fora do Brasil). Com o pacote escolhido:
+// primeiro o cartao daquele pacote (se tiver link), depois o VIP por assinatura.
+export async function cardRows(product?: { id: string } | null): Promise<SalesButton[][]> {
+  const rows: SalesButton[][] = [];
+  const own = product ? await cardProduct(product.id).catch(() => null) : null;
+  if (own) rows.push([{ text: `💳 Pay with card${own.price ? ` — ${own.price}` : ""} 🔥`, url: own.link }]);
   const link = await cardLink();
-  return link ? [[{ text: `💳 Pay with card — VIP ${await cardPrice()} 🔥`, url: link }]] : [];
+  if (link) rows.push([{ text: `💳 Pay with card — VIP ${await cardPrice()} 🔥`, url: link }]);
+  return rows;
 }
 
 // 27/11: cada passo da compra vai com uma foto da previa e uma chamada curta

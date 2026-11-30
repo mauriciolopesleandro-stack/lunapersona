@@ -244,7 +244,7 @@ export async function abroadRows(product: ProductRow, skip: "intl" | "estrelas" 
   const { intlConfig, intlPrice, usd } = await import("./_sales_intl.js");
   // 27/11: cartao pelo Tribute (link da assinatura do canal VIP) antes de tudo
   const { cardRows } = await import("./_sales_card.js");
-  const rows: { text: string; callback_data?: string; url?: string }[][] = who === "foreign" ? [...(await cardRows())] : [];
+  const rows: { text: string; callback_data?: string; url?: string }[][] = who === "foreign" ? [...(await cardRows(product))] : [];
   const stars = skip === "estrelas" ? null : starsPrice(product, await starsConfig().catch(() => ({ enabled: false, prices: {} })));
   // 23/11: UPI no botao (India e 28% do publico da Cleuza; as estrelas saem pela Google Play com UPI)
   if (stars) rows.push([{ text: `💳 Card / UPI / Apple Pay / Google Pay — ⭐ ${stars}`, callback_data: `stars:${product.id}` }]);

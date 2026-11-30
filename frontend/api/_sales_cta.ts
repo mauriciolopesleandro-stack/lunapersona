@@ -307,8 +307,15 @@ async function buyButtons(lang: FanLang = "pt"): Promise<{ text: string; callbac
   const rows: { text: string; callback_data?: string; url?: string }[][] = products.map((p: ProductRow, i) => [{ text: labels[i], callback_data: `buy:${p.id}` }]);
   // 27/11: fa de fora tambem ve o cartao (Tribute) direto na chamada
   if (lang === "en" && rows.length) {
-    const { cardRows } = await import("./_sales_card.js");
-    rows.unshift(...(await cardRows()));
+    const { cardRows, cardProducts } = await import("./_sales_card.js");
+    // 30/11: pacotes avulsos com link proprio do cartao (mais barato primeiro)
+    const own = await cardProducts(products.map((p: ProductRow) => p.id)).catch(() => ({}) as Record<string, { link: string; price: string }>);
+    const avulsos = products
+      .map((p: ProductRow, i) => ({ p, i, c: own[p.id] }))
+      .filter((x) => x.c)
+      .sort((a, b) => a.p.price_cents - b.p.price_cents)
+      .map((x) => [{ text: `💳 ${labels[x.i].split(" — ")[0]} — card ${x.c.price}`.trim(), url: x.c.link }]);
+    rows.unshift(...(await cardRows()), ...avulsos);
   }
   return rows;
 }

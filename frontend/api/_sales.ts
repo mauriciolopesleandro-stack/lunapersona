@@ -436,6 +436,8 @@ async function status() {
     // cartao pelo Tribute (27/11): link da assinatura do canal VIP
     cardLink: await (async () => (await import("./_sales_card.js")).cardLink())().catch(() => null),
     cardPrice: await (async () => (await import("./_sales_card.js")).cardPrice())().catch(() => "$6.99/month"),
+    // 30/11: link do cartao por pacote avulso
+    cardProducts: await (async () => (await import("./_sales_card.js")).cardProducts(products.map((p) => p.id)))().catch(() => ({})),
     // brinde dos 1.000 seguidores (29/11)
     brinde: await (async () => { const b = await (await import("./_sales_brinde.js")).brinde(); return b ? { kind: b.kind, at: b.at, until: b.until ?? null } : null; })().catch(() => null),
     // video da chamada (24/11)
@@ -943,6 +945,14 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         throw new Problem(400, e instanceof Error ? e.message : String(e));
       }
       await audit("cartao_link", "sales", null, { link: String(body.link ?? "").slice(0, 200) });
+    } else if (body.action === "card-product") {
+      const { setCardProduct } = await import("./_sales_card.js");
+      try {
+        await setCardProduct(String(body.product_id ?? ""), typeof body.link === "string" ? body.link : null, typeof body.price === "string" ? body.price : null);
+      } catch (e) {
+        throw new Problem(400, e instanceof Error ? e.message : String(e));
+      }
+      await audit("cartao_pacote", "sales", String(body.product_id ?? ""), { link: String(body.link ?? "").slice(0, 200) });
     } else if (body.action === "video-clear") {
       const { clearCallVideo } = await import("./_sales_video.js");
       await clearCallVideo();
