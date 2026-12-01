@@ -92,6 +92,20 @@ export async function cardOfferRows(): Promise<SalesButton[][]> {
   return rows;
 }
 
+// 01/12: chamada do cartao para os brasileiros: cada pacote com Pix e, logo
+// abaixo, o cartao de credito (Tribute, discreto)
+export async function cardOfferRowsBr(): Promise<SalesButton[][]> {
+  const { productsForSale, productLabel } = await import("./_sales_bot.js");
+  const products = (await productsForSale()).filter((p) => p.billing !== "mensal").sort((a, b) => a.price_cents - b.price_cents);
+  const own = await cardProducts(products.map((p) => p.id));
+  const rows: SalesButton[][] = [];
+  for (const p of products) {
+    rows.push([{ text: `🇧🇷 Pix — ${productLabel(p)}`, callback_data: `pix:${p.id}` }]);
+    if (own[p.id]) rows.push([{ text: `💳 Cartão de crédito — ${p.title}`, url: own[p.id].link }]);
+  }
+  return rows;
+}
+
 // botao do cartao (so para quem e de fora do Brasil). Com o pacote escolhido:
 // primeiro o cartao daquele pacote (se tiver link), depois o VIP por assinatura.
 export async function cardRows(product?: { id: string } | null): Promise<SalesButton[][]> {
