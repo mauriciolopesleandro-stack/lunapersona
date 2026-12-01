@@ -294,6 +294,14 @@ function ChamadaPanel({ chamada, busy, run }: { chamada: Chamada | null | undefi
         >
           {busy === "chamada-prepare" ? "Preparando (a IA está escrevendo)..." : "Preparar chamada"}
         </button>
+        <button
+          type="button"
+          className="st-btn"
+          disabled={busy !== null || c?.status === "enviando"}
+          onClick={() => run("chamada-cartao", { action: "chamada-prepare", kind: "cartao" }, "Chamada do cartão preparada: o exemplo chegou no seu Telegram.")}
+        >
+          {busy === "chamada-cartao" ? "Preparando..." : "💳 Chamada do cartão (gringos)"}
+        </button>
         {c?.status === "pronta" && c.total > 0 && (
           <button type="button" className="st-btn st-btn-primary" disabled={busy !== null} onClick={() => run("chamada-send", { action: "chamada-send", id: c.id }, "Enviando aos poucos. O resultado chega no seu Telegram.")}>
             {busy === "chamada-send" ? "Ligando..." : `Enviar para ${c.total} fã(s)`}

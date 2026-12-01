@@ -887,7 +887,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       await audit("internacional_apagado", "sales", null);
     } else if (body.action === "chamada-prepare") {
       try {
-        await prepareChamada(needToken());
+        await prepareChamada(needToken(), body.kind === "cartao" ? "cartao" : undefined);
       } catch (e) {
         if (e instanceof Problem) throw e;
         throw new Problem(400, e instanceof Error ? e.message : String(e));
