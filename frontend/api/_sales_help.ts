@@ -16,18 +16,33 @@ interface TriedOrder {
 
 const DAY_MS = 24 * 3600_000;
 
-export const PAY_HELP_TEXT = [
-  "Having trouble paying? Here is the easy way 💛",
-  "",
-  "💳 Card, UPI, Apple Pay or Google Pay: tap the 💳 button and pay right here in Telegram (it uses Telegram Stars ⭐; if asked, tap “Buy stars” and pay with your card, or with UPI on Android in India).",
-  "🪙 Crypto: tap the 🪙 button and choose Litecoin (LTC) or USDT (TRC20) on the page. Send the exact amount shown.",
-  "🇧🇷 Pix only works with a Brazilian bank.",
-  "",
-  "Still not working? Send /paysupport and what the error says.",
-  "",
-  "— Português: toque no 💳 e pague com cartão, Apple Pay ou Google Pay dentro do Telegram (usa estrelas ⭐), ou no 🪙 para cripto (Litecoin ou USDT TRC20; mande o valor exato da página). Pix só com banco brasileiro.",
-  "— Русский: нажмите 💳 и оплатите картой, Apple Pay или Google Pay прямо в Telegram (через Stars ⭐), или 🪙 для криптовалюты (Litecoin или USDT TRC20; отправьте точную сумму со страницы). Pix только для банков Бразилии.",
-].join("\n");
+// 01/12: o trecho da cripto so aparece com a NOWPayments ligada (antes o guia
+// prometia o botao 🪙 sem ele existir) e entrou o caminho do TON: comprar as
+// estrelas no Fragment com TON, para quem nao consegue usar cartao (ex.: Ira)
+export function payHelpText(crypto: boolean): string {
+  return [
+    "Having trouble paying? Here is the easy way 💛",
+    "",
+    "💳 Card, UPI, Apple Pay or Google Pay: tap the 💳 button and pay right here in Telegram (it uses Telegram Stars ⭐; if asked, tap “Buy stars” and pay with your card, or with UPI on Android in India).",
+    "",
+    "🔷 Card doesn't work in your country? Buy the Stars with TON (crypto):",
+    "1. Buy TON on any crypto exchange and send it to a TON wallet (Tonkeeper or Telegram Wallet).",
+    "2. Open fragment.com/stars/buy, tap “Connect TON”, connect your wallet, type your Telegram @username and buy the stars (at least the amount shown on the ⭐ button).",
+    "3. Come back here and tap the ⭐ button: the stars are already in your account.",
+    ...(crypto ? ["", "🪙 Crypto: tap the 🪙 button and choose Litecoin (LTC) or USDT (TRC20) on the page. Send the exact amount shown."] : []),
+    "",
+    "🇧🇷 Pix only works with a Brazilian bank.",
+    "Still not working? Send /paysupport and what the error says.",
+    "",
+    "— Português: toque no 💳 e pague com cartão, Apple Pay ou Google Pay dentro do Telegram (usa estrelas ⭐). Sem cartão: compre TON numa corretora, mande para a carteira Tonkeeper, abra fragment.com/stars/buy, conecte a carteira, digite seu @usuário e compre as estrelas; depois toque no ⭐ aqui." +
+      (crypto ? " Ou toque no 🪙 para cripto (Litecoin ou USDT TRC20; mande o valor exato da página)." : "") +
+      " Pix só com banco brasileiro.",
+    "— Русский: нажмите 💳 и оплатите картой, Apple Pay или Google Pay прямо в Telegram (через Stars ⭐). Карта не работает? Купите TON на бирже, переведите в кошелёк Tonkeeper, откройте fragment.com/stars/buy, подключите кошелёк, укажите свой @username и купите звёзды, затем нажмите ⭐ здесь." +
+      (crypto ? " Или 🪙 для криптовалюты (Litecoin или USDT TRC20; отправьте точную сумму со страницы)." : ""),
+    "— فارسی: اگر کارت شما کار نمی‌کند، استارز را با TON بخرید: ۱) از یک صرافی TON بخرید و به کیف پول Tonkeeper بفرستید. ۲) سایت fragment.com/stars/buy را باز کنید، کیف پول را وصل کنید، یوزرنیم تلگرام خود (@username) را بنویسید و استارز بخرید. ۳) به اینجا برگردید و دکمه ⭐ را بزنید." +
+      (crypto ? " یا دکمه 🪙 را بزنید و با Litecoin یا USDT (TRC20) دقیقاً همان مبلغ صفحه را بفرستید." : ""),
+  ].join("\n");
+}
 
 // tentativas das ultimas 24 h (pedidos pendentes ou cancelados) e se ja pagou
 export async function payAttempts(fan: Pick<FanRow, "id">): Promise<{ tried: TriedOrder[]; paid: boolean }> {
@@ -69,9 +84,12 @@ export async function sendPayHelp(token: string, chatId: number, tried: TriedOrd
     rows.push([{ text: "🇧🇷 Pix (Brasil)", callback_data: `pix:${product.id}` }]);
   }
   rows.push([{ text: "📦 Packages / Pacotes", callback_data: "menu:" }]);
+  const { intlConfig } = await import("./_sales_intl.js");
+  const ic = await intlConfig().catch(() => null);
+  const text = payHelpText(Boolean(ic?.enabled && ic.apiKey && ic.ipnSecret));
   await telegram(token, "sendMessage", {
     chat_id: chatId,
-    text: product ? `${PAY_HELP_TEXT}\n\n👇 ${product.title}` : PAY_HELP_TEXT,
+    text: product ? `${text}\n\n👇 ${product.title}` : text,
     reply_markup: { inline_keyboard: rows },
   });
 }
