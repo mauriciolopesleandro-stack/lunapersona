@@ -45,6 +45,7 @@ export interface Chamada {
   blocked: number;
   failed: number;
   error: string | null;
+  kind?: "cartao"; // 01/12: chamada do cartao (so gringos, todos os pacotes no cartao)
 }
 
 export async function chamada(): Promise<Chamada | null> {
@@ -106,6 +107,35 @@ export async function chamadaAudience(adminChat: string | null): Promise<{ fan: 
     .filter((f) => !buyers.has(f.id) && String(f.telegram_id) !== String(adminChat ?? ""))
     .map((f) => ({ fan: f, product: latest.get(f.id)! }));
 }
+
+// 01/12: chamada do cartao: todo fa de fora (ingles), +18, sem /parar, sem bloqueio
+// e sem compra, tenha ou nao tentado pagar
+export async function cardAudience(adminChat: string | null): Promise<{ fan: FanRow; product: string }[]> {
+  const { fanLang } = await import("./_sales_lang.js");
+  const fans = await dbSelect<FanRow>("fans", "select=*&adult_confirmed_at=not.is.null&opted_out_at=is.null&blocked_at=is.null&limit=2000");
+  const out: { fan: FanRow; product: string }[] = [];
+  for (let i = 0; i < fans.length; i += 80) {
+    const part = fans.slice(i, i + 80);
+    const ids = part.map((f) => f.id).join(",");
+    const buyers = new Set((await dbSelect<{ fan_id: string }>("sales_orders", `select=fan_id&status=in.(pago,entregue)&fan_id=in.(${ids})`)).map((o) => o.fan_id));
+    const langs = await Promise.all(part.map((f) => fanLang(f).catch(() => null)));
+    part.forEach((f, j) => {
+      if (langs[j] === "en" && !buyers.has(f.id) && String(f.telegram_id) !== String(adminChat ?? "")) out.push({ fan: f, product: "" });
+    });
+  }
+  return out;
+}
+
+const CARD_TEXTS: ChamadaText[] = [
+  {
+    pt: "{nome}, novidade 😏 Agora dá pra pegar minhas fotos no cartão, Apple Pay ou Google Pay, sem estrelas. 📸 13 fotos sem censura por só $2.99, ou o álbum completo com 40 por $4.99 🔥 Toca aqui embaixo, chega na hora.",
+    en: "{nome}, good news 😏 Now you can get my pics with your bank card, Apple Pay or Google Pay, no stars needed. 📸 13 uncensored pics for just $2.99, or the full album with 40 for $4.99 🔥 Tap below, it's instant.",
+  },
+  {
+    pt: "Ei {nome}… tu tentou e não conseguiu pagar? Agora ficou fácil 😈 Cartão direto, a partir de $2.99. Minhas fotos sem borrão tão te esperando 🔥",
+    en: "Hey {nome}… couldn't pay last time? It's easy now 😈 Pay straight with your card, from just $2.99. My pics with no blur are waiting for you 🔥",
+  },
+];
 
 // --- textos (IA) --------------------------------------------------------------------------------
 
@@ -313,17 +343,19 @@ async function adminChatId(): Promise<string | null> {
 
 // Monta a chamada (publico + textos) e manda o exemplo ao administrador pelo bot
 // de vendas, com "Enviar para N fas". Nao manda nada para os fas.
-export async function prepareChamada(token: string): Promise<Chamada> {
+export async function prepareChamada(token: string, kind?: "cartao"): Promise<Chamada> {
   const current = await chamada();
   if (current?.status === "enviando") throw new Error("Já tem uma chamada sendo enviada. Espere terminar.");
   const admin = await adminChatId();
   if (!admin) throw new Error("Conecte primeiro o seu bot de aprovações em Meu perfil.");
-  const audience = await chamadaAudience(admin);
+  const card = kind === "cartao";
+  const audience = card ? await cardAudience(admin) : await chamadaAudience(admin);
   // dia de promocao: os textos dizem "so hoje" e cada mensagem leva a faixa 🔥
   const { promoActive, promoConfig } = await import("./_sales_promo.js");
   const promo = await promoConfig();
-  const texts = await writeChamadaTexts(promoActive(promo) ? promo.label : null);
+  const texts = card ? CARD_TEXTS : await writeChamadaTexts(promoActive(promo) ? promo.label : null);
   const c: Chamada = {
+    ...(card ? { kind: "cartao" as const } : {}),
     id: Date.now().toString(36),
     status: "pronta",
     created_at: new Date().toISOString(),
@@ -342,7 +374,11 @@ export async function prepareChamada(token: string): Promise<Chamada> {
   // o exemplo, como o fa de fora recebe (com o nome do administrador; as duas linguas para ele conferir)
   const { promoBanner } = await import("./_sales_promo.js");
   const [me] = await dbSelect<FanRow>("fans", `select=*&telegram_id=eq.${admin}`);
-  const offer = await chamadaOffer(c.targets[0]?.product ?? "", null, c.targets[0]?.fan);
+  if (card) {
+    const { cardOfferRows } = await import("./_sales_card.js");
+    await sendOne(token, Number(admin), chamadaCaption(texts[0], me ?? { first_name: null }, "en", null), await cardOfferRows(), 0).catch(() => undefined);
+  }
+  const offer = card ? null : await chamadaOffer(c.targets[0]?.product ?? "", null, c.targets[0]?.fan);
   if (offer) await sendOne(token, Number(admin), chamadaCaption(texts[0], me ?? { first_name: null }, null, offer.line ?? (await promoBanner(null))), offer.rows, 0).catch(() => undefined);
   const others = texts
     .slice(1)
@@ -354,7 +390,10 @@ export async function prepareChamada(token: string): Promise<Chamada> {
   const br = langs.filter((l) => l === "pt").length;
   await telegram(token, "sendMessage", {
     chat_id: Number(admin),
-    text:
+    text: card
+      ? `💳 Chamada do cartão para os gringos (todos os fãs de fora, +18, sem bloqueio e sem compra): ${c.targets.length} fã(s). ` +
+        `Cada um recebe uma vez, em inglês, uma das ${texts.length} mensagens (a 1ª está acima, com os botões do cartão: Ensaio, Álbum, VIP e outras formas).\n\n2. ${texts[1]?.pt ?? ""}`
+      :
       `📣 Chamada para quem gerou o pagamento e não pagou (últimos 7 dias, +18, sem bloqueio e sem compra): ${c.targets.length} fã(s)` +
       ` (${abroad} de fora: só em inglês · ${br} do Brasil: só em português · ${c.targets.length - abroad - br} sem saber: as duas línguas).\n` +
       `Cada um recebe uma vez, com uma das ${texts.length} mensagens (a 1ª está acima), o vídeo da chamada (ou uma prévia borrada) e os botões do pacote que escolheu (cartão, cripto e Pix${promoActive(promo) ? `, com o preço da ${promo.label}` : ""}).` +
@@ -467,6 +506,14 @@ export async function chamadaTick(token: string): Promise<number> {
       const { fanLang } = await import("./_sales_lang.js");
       const { promoBanner } = await import("./_sales_promo.js");
       const lang = await fanLang(fan);
+      if (c.kind === "cartao") {
+        const { cardOfferRows } = await import("./_sales_card.js");
+        await sendOne(token, fan.telegram_id, chamadaCaption(c.texts[c.next % c.texts.length], fan, "en", null), await cardOfferRows(), c.next);
+        c.sent++;
+        sent++;
+        c.next++;
+        continue;
+      }
       const offer = await chamadaOffer(target.product, lang, fan.id);
       if (!offer) throw new Error("nenhum pacote à venda");
       // promocao: "o pacote X por Y, so hoje" no topo (sem preco de promocao no pacote, a faixa geral)

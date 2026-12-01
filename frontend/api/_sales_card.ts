@@ -72,6 +72,26 @@ export async function setCardProduct(id: string, link: string | null, price: str
   await storeSet(prodKey(id), JSON.stringify({ link: clean, price: (price ?? "").trim().slice(0, 24) }));
 }
 
+// 01/12: chamada do cartao para os gringos: todos os pacotes com cartao (mais
+// barato primeiro), o VIP e, por fim, "outras formas" (estrelas/cripto) do mais barato
+export async function cardOfferRows(): Promise<SalesButton[][]> {
+  const { productsForSale } = await import("./_sales_bot.js");
+  const { packLabels } = await import("./_sales_lang.js");
+  const products = (await productsForSale()).filter((p) => p.billing !== "mensal");
+  const labels = await packLabels(products, "en");
+  const own = await cardProducts(products.map((p) => p.id));
+  const rows: SalesButton[][] = products
+    .map((p, i) => ({ p, i, c: own[p.id] }))
+    .filter((x) => x.c)
+    .sort((a, b) => a.p.price_cents - b.p.price_cents)
+    .map((x) => [{ text: `💳 ${labels[x.i].split(" — ")[0]} — ${x.c.price}`.trim(), url: x.c.link }]);
+  const link = await cardLink();
+  if (link) rows.push([{ text: `💳 VIP channel — ${await cardPrice()} 🔥`, url: link }]);
+  const cheapest = [...products].sort((a, b) => a.price_cents - b.price_cents)[0];
+  if (cheapest) rows.push([{ text: "⭐ Other ways to pay (stars / crypto)", callback_data: `buy:${cheapest.id}` }]);
+  return rows;
+}
+
 // botao do cartao (so para quem e de fora do Brasil). Com o pacote escolhido:
 // primeiro o cartao daquele pacote (se tiver link), depois o VIP por assinatura.
 export async function cardRows(product?: { id: string } | null): Promise<SalesButton[][]> {
