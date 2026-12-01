@@ -36,7 +36,8 @@ export async function setCardLink(link: string | null, price?: string | null): P
 
 // 30/11: avulsos no cartao. Cada pacote pode ter o proprio link do Tribute
 // (produto digital: o Tribute cobra e entrega os arquivos do pacote).
-const LINK_RE = /^https:\/\/t\.me\/[A-Za-z0-9_/?=&.-]+$/;
+// 01/12: o Tribute tambem da link web (https://web.tribute.tg/p/XXX)
+const LINK_RE = /^https:\/\/(t\.me|web\.tribute\.tg)\/[A-Za-z0-9_/?=&.-]+$/;
 const prodKey = (id: string) => `luna:cartao-pacote:${id}`;
 export interface CardProduct {
   link: string;
@@ -67,7 +68,7 @@ export async function setCardProduct(id: string, link: string | null, price: str
   if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("Pacote inválido.");
   const clean = (link ?? "").trim();
   if (!clean) return storeDelete(prodKey(id));
-  if (!LINK_RE.test(clean) || clean.length > 200) throw new Error("Cole o link do Tribute no formato https://t.me/tribute/app?startapp=...");
+  if (!LINK_RE.test(clean) || clean.length > 200) throw new Error("Cole o link do Tribute (https://t.me/tribute/app?startapp=... ou https://web.tribute.tg/p/...)");
   await storeSet(prodKey(id), JSON.stringify({ link: clean, price: (price ?? "").trim().slice(0, 24) }));
 }
 
