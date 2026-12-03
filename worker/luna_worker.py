@@ -81,6 +81,7 @@ REFERENCE_IDENTITY = (" IMG1 é só referência de pose, roupa, enquadramento e 
                       " Mantenha o rosto da Luna exatamente igual ao das fotos do clone, sem alterar as feições.")
 # 07/11 (Naia): o rosto nitido da IMG1 vaza para o clone; borrar o rosto da
 # referencia e o que mais segura o rosto da Luna. A copia borrada fica aqui.
+OTHER_PERSON = re.compile(r"\b(homem|homens|parceiro|parceira|rapaz|casal|p[eê]nis|outra pessoa|duas pessoas|namorado|marido)\b", re.I)
 IMG1_DIR = Path(os.environ.get("TEMP", ".")) / "luna-img1"
 
 # Varias personas (11/11, Fase 2): um robo so, uma fila por persona. O estudio
@@ -1963,6 +1964,14 @@ def process(studio: Studio, item: dict, naia: Naiaflow | None, test_image: Path 
     # Telegram (01/11): 2 ou 3 fotos parecidas, uma por Criar, na ordem
     references: list[Path] = []
     ref_urls = item.get("reference_urls") or ([item["reference_url"]] if item.get("reference_url") else [])
+    # 03/12: referencia com outra pessoa (print de video de sexo a dois) a Naiaflow
+    # recusa ("Falha em Criar") e o robo esperava 10 min x 2. A leitura da foto cita
+    # o homem/parceiro no prompt: para na hora, sem gastar credito.
+    if ref_urls and not edit and OTHER_PERSON.search(" ".join(item.get("prompts") or [item.get("prompt") or ""])):
+        raise RuntimeError(
+            "a foto de referência tem outra pessoa (homem/parceiro). A Naiaflow recusa referência com cena de sexo "
+            "a dois. Mande uma foto só com uma mulher na pose, ou peça sem foto, só pelo texto. Nenhum crédito gasto."
+        )
     if ref_urls and not test_image:
         for k, ref_url in enumerate(ref_urls):
             ref_k = folder / f"referencia-{item['id'][:8]}{'' if k == 0 else f'-{k + 1}'}.jpg"
