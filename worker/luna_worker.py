@@ -876,6 +876,22 @@ class Naiaflow:
         except Exception:
             pass
 
+    def _check_failed(self) -> None:
+        """03/12: a Naiaflow as vezes recusa o Criar ("Falha em Criar - A geracao nao
+        foi concluida. Os creditos foram devolvidos.", visto no sininho). O robo nao via
+        e esperava 10 min por tentativa. Com o aviso na tela, para na hora."""
+        try:
+            hit = self.page.get_by_text(re.compile(r"gera[cç][aã]o n[aã]o foi conclu[ií]da", re.I))
+            if any(h.is_visible() for h in hit.all()):
+                raise RuntimeError(
+                    "A Naiaflow recusou a foto (\"Falha em Criar\", créditos devolvidos). Costuma ser o texto do pedido: "
+                    "tente de novo com outra descrição (sem cena de sexo com outra pessoa)."
+                )
+        except RuntimeError:
+            raise
+        except Exception:
+            pass
+
     def _create_button(self):
         # o botao virou "Criar" (com o custo, ex. "Criar 1"); "Criar novo clone" fica de fora.
         # 16/11: a pagina ganhou um "Gerar 1" ESCONDIDO (outro painel) depois do Criar; o
@@ -899,6 +915,8 @@ class Naiaflow:
         while time.time() < deadline or (first_at and time.time() - first_at < 370):
             time.sleep(5)
             self._check_terms()
+            if not first_at:
+                self._check_failed()
             try:
                 new = {s for s in self._job_images() - before if _job_time_ms(s) > since_ms}
                 # a galeria pode nao se atualizar sozinha (e a tela da foto pronta
@@ -940,7 +958,10 @@ class Naiaflow:
                     picked = (bases[:1] + variants[:2]) if bases else variants[:3]
                     return [x.rsplit("/", 1)[0] + "/public" for x in picked]
             seen = new
-        raise RuntimeError("A Naiaflow nao terminou a foto em 10 minutos.")
+        raise RuntimeError(
+            "A Naiaflow nao terminou a foto em 10 minutos (se o sininho dela mostrar \"Falha em Criar\", "
+            "ela recusou o pedido e devolveu o credito: mude a descricao)."
+        )
 
     # --- dancinha: Copiar movimento --------------------------------------------------------------
 
