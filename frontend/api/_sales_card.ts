@@ -34,6 +34,39 @@ export async function setCardLink(link: string | null, price?: string | null): P
   await storeSet(KEY, clean);
 }
 
+// 04/12: Fanvue (cartao de qualquer pais; o fa assina o perfil da Cleuza la e ve o
+// conteudo la). Sem link guardado o botao nao aparece (nada muda no bot).
+const FANVUE_KEY = "luna:fanvue-link";
+const FANVUE_PRICE_KEY = "luna:fanvue-preco";
+const FANVUE_DEFAULT_PRICE = "$7.99/month";
+const FANVUE_RE = /^https:\/\/(www\.)?fanvue\.com\/[A-Za-z0-9_.-]+(\/?\?[A-Za-z0-9_=&.%-]+)?\/?$/;
+
+export async function fanvueLink(): Promise<string | null> {
+  const raw = await storeGet(FANVUE_KEY).catch(() => null);
+  return raw && FANVUE_RE.test(raw) ? raw : null;
+}
+
+export async function fanvuePrice(): Promise<string> {
+  return ((await storeGet(FANVUE_PRICE_KEY).catch(() => null)) ?? "").trim() || FANVUE_DEFAULT_PRICE;
+}
+
+export async function setFanvueLink(link: string | null, price?: string | null): Promise<void> {
+  const clean = (link ?? "").trim();
+  if (typeof price === "string") {
+    const p = price.trim().slice(0, 24);
+    if (p) await storeSet(FANVUE_PRICE_KEY, p);
+    else await storeDelete(FANVUE_PRICE_KEY);
+  }
+  if (!clean) return storeDelete(FANVUE_KEY);
+  if (!FANVUE_RE.test(clean) || clean.length > 200) throw new Error("Cole o link do perfil da Fanvue no formato https://www.fanvue.com/cleuzacoroa");
+  await storeSet(FANVUE_KEY, clean);
+}
+
+async function fanvueRow(): Promise<SalesButton[] | null> {
+  const link = await fanvueLink();
+  return link ? [{ text: `💳 Pay by card (Fanvue) — ${await fanvuePrice()} 🔥`, url: link }] : null;
+}
+
 // 30/11: avulsos no cartao. Cada pacote pode ter o proprio link do Tribute
 // (produto digital: o Tribute cobra e entrega os arquivos do pacote).
 // 01/12: o Tribute tambem da link web (https://web.tribute.tg/p/XXX)
@@ -85,6 +118,8 @@ export async function cardOfferRows(): Promise<SalesButton[][]> {
     .filter((x) => x.c)
     .sort((a, b) => a.p.price_cents - b.p.price_cents)
     .map((x) => [{ text: `💳 ${labels[x.i].split(" — ")[0]} — ${x.c.price}`.trim(), url: x.c.link }]);
+  const fv = await fanvueRow();
+  if (fv) rows.unshift(fv);
   const link = await cardLink();
   if (link) rows.push([{ text: `💳 VIP channel — ${await cardPrice()} 🔥`, url: link }]);
   const cheapest = [...products].sort((a, b) => a.price_cents - b.price_cents)[0];
@@ -110,6 +145,8 @@ export async function cardOfferRowsBr(): Promise<SalesButton[][]> {
 // primeiro o cartao daquele pacote (se tiver link), depois o VIP por assinatura.
 export async function cardRows(product?: { id: string } | null): Promise<SalesButton[][]> {
   const rows: SalesButton[][] = [];
+  const fv = await fanvueRow().catch(() => null);
+  if (fv) rows.push(fv);
   const own = product ? await cardProduct(product.id).catch(() => null) : null;
   if (own) rows.push([{ text: `💳 Pay with card${own.price ? ` — ${own.price}` : ""} 🔥`, url: own.link }]);
   const link = await cardLink();
