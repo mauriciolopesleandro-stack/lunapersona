@@ -215,6 +215,10 @@ class NeedsUser(RuntimeError):
     """Algo que so o administrador resolve (ex.: aceitar os termos novos da Naiaflow)."""
 
 
+class NaiaRefused(RuntimeError):
+    """04/12: a Naiaflow recusou o Criar (Falha em Criar no sininho)."""
+
+
 class Studio:
     def __init__(self, url: str, token: str, persona: str = "luna") -> None:
         self.url = f"{url}/api/studio?r=worker"
@@ -726,6 +730,8 @@ class Naiaflow:
         if reference:
             self.attach_reference(reference)
         before = self._job_images()
+        # 04/12: quantos "Falha em Criar" o sininho ja tem antes do clique
+        bell_base = self._bell_failures()
         box = self.page.get_by_placeholder("Digite seu prompt", exact=False).first
         if not box.count():
             box = self.page.locator("textarea").first
@@ -734,8 +740,12 @@ class Naiaflow:
         self._create_button().click()
         self.page.wait_for_timeout(2500)
         self._check_terms()
-        log("Gerando na Naiaflow…")
-        return self._wait_result(before)
+        self._bell_base = bell_base
+        log("Gerando na Naiaflow…" + ("" if bell_base is not None else " (sininho não abriu: sem aviso rápido de recusa)"))
+        try:
+            return self._wait_result(before)
+        finally:
+            self._bell_base = None
 
     def edit(self, job_id: str, instruction: str) -> str:
         """Correcao: abre a foto pronta, escolhe Editar pelo texto (1 credito),
@@ -894,6 +904,45 @@ class Naiaflow:
         except Exception:
             pass
 
+    def _bell_failures(self) -> int | None:
+        """04/12: o "Falha em Criar" so aparece no sininho (ao lado do logo), nao na
+        tela. Abre o sininho, conta os avisos "Falha em Criar" e fecha. None se nao
+        conseguiu abrir (ai o robo so espera, como antes). So le: nao clica em nada
+        dentro da lista (nem "Tentar novamente", que gastaria credito)."""
+        p = self.page
+        try:
+            bell = p.locator("button[aria-label*='otifica' i]").and_(p.locator(":visible"))
+            if bell.count():
+                bell.first.click(timeout=3000)
+            else:
+                p.mouse.click(175, 40)  # sininho ao lado do logo (tela de 03/12)
+            p.wait_for_timeout(1500)
+            title = p.get_by_text(re.compile(r"^\s*Notifica[cç][oõ]es\s*$", re.I))
+            if not any(t.is_visible() for t in title.all()):
+                return None
+            return sum(1 for x in p.get_by_text(re.compile(r"^\s*Falha em Criar\s*$", re.I)).all() if x.is_visible())
+        except Exception:
+            return None
+        finally:
+            try:
+                p.keyboard.press("Escape")
+                p.wait_for_timeout(400)
+            except Exception:
+                pass
+
+    def _check_bell(self) -> None:
+        """Falha em Criar nova no sininho desde o clique (contagem maior que antes)."""
+        base = getattr(self, "_bell_base", None)
+        if base is None:
+            return
+        now = self._bell_failures()
+        if now is not None and now > base:
+            self._bell_base = None
+            raise NaiaRefused(
+                "A Naiaflow recusou a foto (\"Falha em Criar\" no sininho, créditos devolvidos). Costuma ser o texto do pedido: "
+                "tente de novo com outra descrição (menos explícita, sem cena de sexo com outra pessoa)."
+            )
+
     def _create_button(self):
         # o botao virou "Criar" (com o custo, ex. "Criar 1"); "Criar novo clone" fica de fora.
         # 16/11: a pagina ganhou um "Gerar 1" ESCONDIDO (outro painel) depois do Criar; o
@@ -927,7 +976,12 @@ class Naiaflow:
                 if (not new and time.time() - last_reload > 60) or (first_at and time.time() - last_reload > 30):
                     self.page.goto(NAIAFLOW, wait_until="domcontentloaded")
                     last_reload = time.time()
+                    if not first_at:
+                        self.page.wait_for_timeout(3000)
+                        self._check_bell()
                     continue
+            except NaiaRefused:
+                raise
             except Exception:  # a pagina recarregou: confere de novo no proximo ciclo
                 continue
             # A foto vale quando aparece igual em duas voltas seguidas. Nao olha
