@@ -253,7 +253,7 @@ export async function pedidoPhoto(token: string, msg: TgPhotoMessage, say: Say):
     const { ref, bytes } = await fetchPhoto(token, photo.file_id);
     if (album) await storeSetIfAbsent(albumKey(album, 1), JSON.stringify({ mid: msg.message_id, ref, note } satisfies AlbumPhoto), 24 * 3600);
     const { analyzeImages } = await import("./_assistant_refs.js");
-    const reading = await analyzeImages([`data:image/jpeg;base64,${bytes.toString("base64")}`], "photo");
+    const reading = await analyzeImages([`data:image/jpeg;base64,${(await readableBytes(token, msg, photo, bytes)).toString("base64")}`], "photo");
     const p: Pedido = { id: randomUUID().slice(0, 8), ref, ...(album ? { album } : {}), reading, note, adult: ADULT_DESTS.map((d) => d.key), at: Date.now() };
     await save(p);
     await say(`📷 Li a foto${splitRefBotNote(p.note).hint ? " (a legenda do Reference Bot vai só como dica)" : p.note ? " e o seu recado" : ""}. Para onde vai?`, { ...replyTo, reply_markup: destButtons(p.id) });
@@ -262,6 +262,22 @@ export async function pedidoPhoto(token: string, msg: TgPhotoMessage, say: Say):
     await storeDelete(`luna:tg-foto:${msg.message_id}`).catch(() => undefined);
     await say(`⚠️ Não consegui ler a foto: ${e instanceof Error ? e.message : String(e)}. Mande de novo.`, replyTo);
   }
+}
+
+// 04/12: foto acima de ~1,1 MB passava do limite da leitura ("Imagem invalida ou
+// grande demais"). O Telegram manda a mesma foto em varios tamanhos: para a leitura
+// usa o maior que caiba; a referencia (IMG1) continua a foto grande.
+const READ_MAX_BYTES = 1_050_000;
+async function readableBytes(token: string, msg: TgPhotoMessage, photo: NonNullable<TgPhotoMessage["photo"]>[number], bytes: Buffer): Promise<Buffer> {
+  if (bytes.length <= READ_MAX_BYTES) return bytes;
+  const smaller = [...(msg.photo ?? [])]
+    .filter((s) => s.file_id !== photo.file_id && (s.file_size ?? Infinity) <= READ_MAX_BYTES)
+    .sort((a, b) => b.width * b.height - a.width * a.height)[0];
+  if (!smaller) return bytes;
+  const file = await telegram<{ file_path?: string }>(token, "getFile", { file_id: smaller.file_id });
+  if (!file.file_path) return bytes;
+  const res = await fetch(`https://api.telegram.org/file/bot${token}/${file.file_path}`, { signal: AbortSignal.timeout(20_000) });
+  return res.ok ? Buffer.from(await res.arrayBuffer()) : bytes;
 }
 
 // baixa a foto do Telegram e guarda no armazenamento temporario: o robo baixa
