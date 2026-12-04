@@ -75,6 +75,8 @@ export interface Status {
   callVideo?: CallVideoStatus | null;
   cardLink?: string | null; // cartao pelo Tribute (27/11)
   cardPrice?: string;
+  fanvueLink?: string | null;
+  fanvuePrice?: string;
   cardProducts?: Record<string, { link: string; price: string }>; // avulsos no cartao (30/11)
   brinde?: { kind: string; at: string; until?: string | null } | null; // brinde dos 1.000 seguidores (29/11)
 }
@@ -180,6 +182,34 @@ function CardLinkPanel({ link, price, busy, run, products, cardProducts }: { lin
       {products.filter((p) => p.billing !== "mensal" && p.active !== false).map((p) => (
         <CardProductRow key={p.id} product={p} saved={cardProducts[p.id]} busy={busy} run={run} />
       ))}
+    </section>
+  );
+}
+
+// 04/12: Fanvue para os gringos (cartao de qualquer pais). Sem link o botao nao aparece.
+function FanvuePanel({ link, price, busy, run }: { link: string | null; price: string; busy: string | null; run: (key: string, body: object, done?: string) => Promise<boolean> }) {
+  const [value, setValue] = useState(link ?? "");
+  const [cost, setCost] = useState(price);
+  return (
+    <section className="st-panel st-settings">
+      <h2>🌎 Fanvue para fãs de fora</h2>
+      <p className="st-hint">
+        Link do perfil na Fanvue (ex.: https://www.fanvue.com/cleuzacoroa). O fã de fora vê o botão “💳 Pay by card (Fanvue)” em primeiro lugar nos pacotes e na
+        hora de pagar; ele assina e vê o conteúdo lá. Só cole o link depois que a verificação da Fanvue for aprovada (perfil aberto). Apague o link para tirar o botão.
+      </p>
+      {link ? <p className="st-ok">Botão ligado: {link}</p> : <p className="st-hint">Sem link: o botão não aparece.</p>}
+      <div className="st-row">
+        <input className="st-input" placeholder="https://www.fanvue.com/cleuzacoroa" value={value} onChange={(e) => setValue(e.target.value)} />
+        <input className="st-input" style={{ maxWidth: 140 }} placeholder="$7.99/month" value={cost} onChange={(e) => setCost(e.target.value)} />
+        <button
+          type="button"
+          className="st-btn st-btn-primary"
+          disabled={busy !== null || (value.trim() === (link ?? "") && cost.trim() === price)}
+          onClick={() => run("fanvue-link", { action: "fanvue-link", link: value.trim(), price: cost.trim() }, value.trim() ? "Botão da Fanvue ligado." : "Botão da Fanvue tirado.")}
+        >
+          {busy === "fanvue-link" ? "Salvando..." : value.trim() ? "Salvar link" : "Tirar botão"}
+        </button>
+      </div>
     </section>
   );
 }
@@ -610,6 +640,7 @@ export function SalesPage({ onFolders }: { onFolders: () => void }) {
 
           {status.connected && <ChamadaPanel chamada={status.chamada} busy={busy} run={run} />}
           {status.connected && status.brinde && <BrindePanel brinde={status.brinde} busy={busy} run={run} />}
+          {status.connected && <FanvuePanel link={status.fanvueLink ?? null} price={status.fanvuePrice ?? "$7.99/month"} busy={busy} run={run} />}
           {status.connected && <CardLinkPanel link={status.cardLink ?? null} price={status.cardPrice ?? "$6.99/month"} busy={busy} run={run} products={status.products} cardProducts={status.cardProducts ?? {}} />}
           {status.connected && status.callVideo && <CallVideoPanel data={status.callVideo} busy={busy} run={run} />}
 
