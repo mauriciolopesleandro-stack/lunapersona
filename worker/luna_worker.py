@@ -717,7 +717,7 @@ class Naiaflow:
             raise RuntimeError("A foto de referencia nao entrou no composer da Naiaflow (IMG1).")
         log("Referência anexada (IMG1).")
 
-    def generate(self, prompt: str, aspect: str | None = None, reference: Path | None = None, copy_pose: bool = False) -> list[str]:
+    def generate(self, prompt: str, aspect: str | None = None, reference: Path | None = None, copy_pose: bool = False, simple: bool = False) -> list[str]:
         """Gera pelo prompt; devolve as fotos do mesmo Criar (3 desde 29/10)."""
         self.page.goto(NAIAFLOW, wait_until="domcontentloaded")
         self._wait_composer()
@@ -736,7 +736,12 @@ class Naiaflow:
         if not box.count():
             box = self.page.locator("textarea").first
         box.click()
-        box.fill((REFERENCE_POSE if reference and copy_pose else "") + prompt + (REFERENCE_IDENTITY if reference else ""))
+        # 05/12: +18 com referencia vai so com o prompt curto (a IMG1 leva o resto;
+        # texto a mais faz a Naiaflow mudar o rosto e o corpo da persona)
+        if simple and reference:
+            box.fill(prompt)
+        else:
+            box.fill((REFERENCE_POSE if reference and copy_pose else "") + prompt + (REFERENCE_IDENTITY if reference else ""))
         self._create_button().click()
         self.page.wait_for_timeout(2500)
         self._check_terms()
@@ -2022,7 +2027,9 @@ def process(studio: Studio, item: dict, naia: Naiaflow | None, test_image: Path 
     # 03/12: referencia com outra pessoa (print de video de sexo a dois) a Naiaflow
     # recusa ("Falha em Criar") e o robo esperava 10 min x 2. A leitura da foto cita
     # o homem/parceiro no prompt: para na hora, sem gastar credito.
-    if ref_urls and not edit and OTHER_PERSON.search(" ".join(item.get("prompts") or [item.get("prompt") or ""])):
+    # 05/12: liberado de novo - no "Modo imagem" com o clone e prompt curto a Naiaflow
+    # aceita a cena a dois (teste do administrador); se recusar, o sininho para em ~1 min
+    if False and ref_urls and not edit and OTHER_PERSON.search(" ".join(item.get("prompts") or [item.get("prompt") or ""])):
         raise RuntimeError(
             "a foto de referência tem um homem (cena de sexo com homem). A Naiaflow recusa esse tipo de referência "
             "(Falha em Criar). Mande uma foto da pose sem homem, ou peça sem foto, só pelo texto. Nenhum crédito gasto."
@@ -2086,7 +2093,7 @@ def process(studio: Studio, item: dict, naia: Naiaflow | None, test_image: Path 
                 reference = references[(i // 3) % len(references)] if references else None
                 if len(references) > 1:
                     log(f"Criar {i // 3 + 1} com a referência {references.index(reference) + 1}/{len(references)}")
-                urls = naia.generate(prompt, item.get("aspect"), reference, copy_pose=(i == 0))
+                urls = naia.generate(prompt, item.get("aspect"), reference, copy_pose=(i == 0), simple=bool(item.get("adult")))
                 url = urls[0]
                 if carousel:
                     spare = urls[1:]

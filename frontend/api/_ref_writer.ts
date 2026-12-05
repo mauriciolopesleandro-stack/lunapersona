@@ -13,7 +13,22 @@ import { missingGarments, nudityMismatch, readingRoupa } from "./_photo_blocks.j
 
 export type WriterRoom = "18" | "feed";
 
+// 05/12 (pedido do administrador): no +18 com referencia o prompt e o MAIS SIMPLES
+// possivel - a foto (IMG1) ja leva pose, roupa, cenario e o parceiro; detalhe no
+// texto faz a Naiaflow mudar o rosto e o corpo da persona. Uma frase so, a cena.
+function simpleWriter(): string {
+  return `Você olha uma foto de referência e escreve um PROMPT CURTO para a Naiaflow recriar esta cena com a Luna (personagem fictícia e adulta; o rosto e o corpo dela vêm do clone "luna"; a foto vai junto como IMG1). Conteúdo adulto do canal VIP pago.
+Regras:
+- Comece com "Luna". UMA frase só, no máximo uns 120 caracteres.
+- Diga só a cena: o que ela está fazendo e a posição (ex.: "Luna de quatro na cama com o parceiro atrás", "Luna sentada no colo do parceiro no sofá", "Luna deitada na cama, nua, olhando para a câmera").
+- Nada de rosto, cabelo, corpo, idade, roupa em detalhe, câmera, luz ou cenário em detalhe: a IMG1 já mostra tudo isso.
+- Nunca escreva "jovem", "novinho", "novinha", "garoto" ou qualquer idade. Se houver um homem, chame só de "o parceiro".
+- Ignore marcas d'água, textos, ícones e números do print.
+Responda só com o texto do prompt, sem rótulo, sem aspas e sem explicação.`;
+}
+
 function visionWriter(room: WriterRoom): string {
+  if (room === "18") return simpleWriter();
   const intro =
     room === "18"
       ? "Conteúdo adulto do canal VIP pago: descreva a nudez e a cena sem suavizar."
@@ -46,7 +61,7 @@ export async function visionPrompt(
 ): Promise<string> {
   const ask = [
     personaText(visionWriter(opts.room ?? "18")),
-    opts.roupa ? `Conferência: a leitura desta foto (feita antes) anotou a roupa assim: "${opts.roupa.slice(0, 300)}". Cite todas essas peças, com o mesmo nome, do jeito que estão na foto. Se a foto mostrar diferente, vale a foto.` : "",
+    opts.roupa && opts.room !== "18" ? `Conferência: a leitura desta foto (feita antes) anotou a roupa assim: "${opts.roupa.slice(0, 300)}". Cite todas essas peças, com o mesmo nome, do jeito que estão na foto. Se a foto mostrar diferente, vale a foto.` : "",
     opts.previous ? `Prompt anterior: ${opts.previous}` : "",
     opts.change ? `Mudança pedida pelo administrador (vale mais que a foto nesse ponto): ${opts.change}` : "",
     opts.fix ?? "",
@@ -83,7 +98,8 @@ export async function checkedVisionPrompt(
   const room = opts.room ?? "18";
   const roupa = readingRoupa(reading) || undefined;
   const prompt = await visionPrompt(image, { ...opts, roupa, room });
-  if (opts.change || !reading) return prompt;
+  // +18: prompt curto de proposito (sem conferencia de roupa, que poria detalhe)
+  if (opts.change || !reading || room === "18") return prompt;
   const notes: string[] = [];
   // no Feed/Stories a Luna vai vestida de proposito quando a foto esta nua
   const wrong = room === "18" ? nudityMismatch(reading, prompt) : null;
