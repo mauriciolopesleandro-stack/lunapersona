@@ -2095,7 +2095,7 @@ def process(studio: Studio, item: dict, naia: Naiaflow | None, test_image: Path 
                 reference = references[(i // 3) % len(references)] if references else None
                 if len(references) > 1:
                     log(f"Criar {i // 3 + 1} com a referência {references.index(reference) + 1}/{len(references)}")
-                urls = naia.generate(prompt, item.get("aspect"), reference, copy_pose=(i == 0), simple=bool(item.get("adult")))
+                urls = naia.generate(prompt, item.get("aspect"), reference, copy_pose=(i == 0))
                 url = urls[0]
                 if carousel:
                     spare = urls[1:]

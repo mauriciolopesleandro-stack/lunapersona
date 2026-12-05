@@ -29,7 +29,9 @@ Responda só com o texto do prompt, sem rótulo, sem aspas e sem explicação.`;
 }
 
 function visionWriter(room: WriterRoom): string {
-  if (room === "18") return simpleWriter();
+  // 05/12 (2): o prompt curto inventava a pose; o +18 voltou ao texto detalhado do
+  // Instagram (simpleWriter fica guardado, sem uso)
+  void simpleWriter;
   const intro =
     (room as WriterRoom) === "18"
       ? "Conteúdo adulto do canal VIP pago: descreva a nudez e a cena sem suavizar."
@@ -46,7 +48,7 @@ Regras (da Naia, a IA da Naiaflow):
 - "Totalmente nua" só se não houver NENHUMA peça no corpo. Peça que ainda está nela (moletom só nos braços, blusa puxada até o pescoço, meia) entra no texto do jeito que está — se o texto diz nua e a foto mostra a peça, a Naiaflow mistura e erra.
 - Peça de baixo (calcinha, biquíni, short): diga sempre o MODELO e o CORTE, não só a cor — ex.: "calcinha rosa-clara de algodão, pequena e cavada, de cintura baixa", "fio-dental preto", "calcinha de cintura alta", "short jeans curto". Só com "calcinha rosa" a Naiaflow troca a calcinha pequena por um shortinho largo de cintura alta (20/11).
 - O lugar em poucas palavras (só o que dá para ver), a luz e o estilo da foto (celular, flash, selfie no espelho só se houver espelho).
-- Se houver outra pessoa (ex.: um parceiro), diga onde está e o que aparece dela.
+- Se houver outra pessoa (ex.: um parceiro), diga onde está e o que aparece dela. Homem é sempre "o parceiro", sem idade e nunca "novinho", "jovem" ou "garoto".
 - Ignore marcas d'água, textos, ícones e números do print.
 Responda só com o texto do prompt, sem rótulo, sem aspas e sem explicação.`;
 }
@@ -62,7 +64,7 @@ export async function visionPrompt(
 ): Promise<string> {
   const ask = [
     personaText(visionWriter(opts.room ?? "18")),
-    opts.roupa && opts.room !== "18" ? `Conferência: a leitura desta foto (feita antes) anotou a roupa assim: "${opts.roupa.slice(0, 300)}". Cite todas essas peças, com o mesmo nome, do jeito que estão na foto. Se a foto mostrar diferente, vale a foto.` : "",
+    opts.roupa ? `Conferência: a leitura desta foto (feita antes) anotou a roupa assim: "${opts.roupa.slice(0, 300)}". Cite todas essas peças, com o mesmo nome, do jeito que estão na foto. Se a foto mostrar diferente, vale a foto.` : "",
     opts.previous ? `Prompt anterior: ${opts.previous}` : "",
     opts.change ? `Mudança pedida pelo administrador (vale mais que a foto nesse ponto): ${opts.change}` : "",
     opts.fix ?? "",
@@ -100,7 +102,7 @@ export async function checkedVisionPrompt(
   const roupa = readingRoupa(reading) || undefined;
   const prompt = await visionPrompt(image, { ...opts, roupa, room });
   // +18: prompt curto de proposito (sem conferencia de roupa, que poria detalhe)
-  if (opts.change || !reading || room === "18") return prompt;
+  if (opts.change || !reading) return prompt;
   const notes: string[] = [];
   // no Feed/Stories a Luna vai vestida de proposito quando a foto esta nua
   const wrong = (room as WriterRoom) === "18" ? nudityMismatch(reading, prompt) : null;
