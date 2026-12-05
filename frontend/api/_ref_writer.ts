@@ -30,10 +30,10 @@ Responda só com o texto do prompt, sem rótulo, sem aspas e sem explicação.`;
 function visionWriter(room: WriterRoom): string {
   if (room === "18") return simpleWriter();
   const intro =
-    room === "18"
+    (room as WriterRoom) === "18"
       ? "Conteúdo adulto do canal VIP pago: descreva a nudez e a cena sem suavizar."
       : "Destino: Instagram e TikTok, nada explícito. Se a foto mostrar nudez (nua, topless, só de calcinha, seios à mostra), vista a Luna com a peça mais simples que combine com a cena (ex.: lingerie ou biquíni da mesma cor) e escreva a roupa já assim.";
-  const nudez = room === "18" ? ' Sem nada, "totalmente nua"; sem a parte de cima, "topless".' : "";
+  const nudez = (room as WriterRoom) === "18" ? ' Sem nada, "totalmente nua"; sem a parte de cima, "topless".' : "";
   return `Você olha uma foto de referência e escreve o PROMPT para a Naiaflow recriar ESTA foto com a Luna (personagem fictícia e adulta; o rosto e o corpo dela vêm do clone "luna"). ${intro}
 Regras (da Naia, a IA da Naiaflow):
 - Comece com "Luna". Uma ou duas frases, no máximo uns 350 caracteres: prompt longo faz o rosto da Luna mudar.
@@ -102,7 +102,7 @@ export async function checkedVisionPrompt(
   if (opts.change || !reading || room === "18") return prompt;
   const notes: string[] = [];
   // no Feed/Stories a Luna vai vestida de proposito quando a foto esta nua
-  const wrong = room === "18" ? nudityMismatch(reading, prompt) : null;
+  const wrong = (room as WriterRoom) === "18" ? nudityMismatch(reading, prompt) : null;
   if (wrong) notes.push(`a leitura diz "${wrong.nudity === "nua" ? "totalmente nua" : "topless"}" e o seu prompt tem "${wrong.word}"`);
   const missing = missingGarments(reading, prompt);
   if (missing.length) notes.push(`a leitura viu ${missing.join(", ")} e o seu prompt não cita`);
