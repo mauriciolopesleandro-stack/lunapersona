@@ -37,7 +37,14 @@ const DANCE_DAY = [
   "Sextou pedindo dancinha 💃",
   "Sabadou com a trend do momento ✨",
 ];
-const DANCE_CALL = ["Quem dança comigo?", "Salva pra fazer depois!", "Marca quem fazia essa comigo 👀", "Nota de 0 a 10?", "Acertei o passo? 😅", "Comenta 🔥 se curtiu!"];
+// 05/12: 3.111 visitas ao perfil e so 31 cliques no link num dia; a chamada passa a
+// ser "comenta QUERO" (a resposta automatica do Business Suite manda o link na DM)
+const DANCE_CALL = [
+  "Comenta QUERO que eu te mando meu cantinho secreto 🔥",
+  "Comenta QUERO que eu te chamo no direct 😏",
+  "Quer ver o que não posso postar aqui? Comenta QUERO 🤫",
+  "Comenta QUERO e eu te mando o resto 😈",
+];
 export function danceCaption(at: string | number | Date, seed = ""): string {
   const when = new Date(at);
   const day = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", weekday: "short" }).format(when);
