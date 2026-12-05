@@ -65,6 +65,8 @@ export type SaleProduct = ProductRow & { regular_cents?: number; promo_stars?: n
 // por ele (regular_cents guarda o preco normal para mostrar "era R$ ...")
 export function withPromo<T extends ProductRow>(product: T, config: PromoConfig, at = new Date()): T & { regular_cents?: number; promo_stars?: number; promo_usd?: number } {
   if (!promoActive(config, at)) return product;
+  // order bump (05/12): o valor somado ja foi calculado com o preco do dia
+  if ((product as { bump?: boolean }).bump) return product;
   let out: T & { regular_cents?: number; promo_stars?: number; promo_usd?: number } = product;
   const cents = Number(config.prices[product.id]);
   const regular = (product as { regular_cents?: number }).regular_cents ?? product.price_cents;

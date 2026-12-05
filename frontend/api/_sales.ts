@@ -36,6 +36,8 @@ import { DEFAULT_PERSONA, personaId, personaPath, personaText, runAs } from "./_
 //   POST { action: "chamada-cancel", id } para a chamada
 //   POST { action: "recover-save", enabled, firstPt, firstEn, secondPt, secondEn }  recuperar pagamento abandonado (05/12)
 //   POST { action: "recover-test", product_id, lang }  manda os dois toques para o administrador
+//   POST { action: "bump-save", bump, upsell }         order bump e upsell do VIP (05/12)
+//   POST { action: "bump-test", lang }                 manda a pergunta do bump e o upsell para o administrador
 //   POST { action: "forget" }            desliga o bot de vendas
 //   POST { action: "product", id, ... }  muda nome, descricao, preco, dias de acesso, ativo
 //   POST { action: "media-url", product_id, mime_type, size_bytes }
@@ -508,6 +510,7 @@ async function status() {
     })),
     chamada: await chamadaStatus().catch(() => null),
     recover: await (await import("./_sales_recover.js")).recoverConfig().catch(() => null),
+    bumpUpsell: await (await import("./_sales_bump.js")).bumpConfig().catch(() => null),
   };
 }
 
@@ -959,6 +962,17 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         throw new Problem(400, e instanceof Error ? e.message : String(e));
       }
       await audit("recuperar_pagamento", "sales", null, { ligado: Boolean(body.enabled) });
+    } else if (body.action === "bump-save") {
+      // 05/12: order bump e upsell (liga/desliga)
+      const { saveBumpConfig } = await import("./_sales_bump.js");
+      const saved = await saveBumpConfig(body);
+      await audit("order_bump_upsell", "sales", null, { ...saved });
+    } else if (body.action === "bump-test") {
+      const { bumpTest } = await import("./_sales_bump.js");
+      const chat = await adminChat();
+      const [me] = await dbSelect<FanRow>("fans", `select=*&telegram_id=eq.${chat}`);
+      const notes = await bumpTest(needToken(), me, body.lang === "en");
+      if (notes.length) throw new Problem(400, notes.join(" · "));
     } else if (body.action === "recover-test") {
       const { recoverTest } = await import("./_sales_recover.js");
       const chat = await adminChat();

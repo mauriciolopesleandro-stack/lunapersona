@@ -94,6 +94,13 @@ export async function withOffer<T extends ProductRow>(product: T, fanId: string)
 }
 
 // preco normal e com desconto, em reais (Brasil) ou estrelas (fora); null = sem desconto para esse pacote
+// 05/12: oferta individual com validade (upsell do VIP usa 10 min)
+export async function grantOffer(fanId: string, productId: string, seconds: number): Promise<void> {
+  await storeSet(OFFER(fanId, productId), String(Date.now() + seconds * 1000));
+}
+
+export const offerPricesFor = (product: ProductRow, foreign: boolean) => offerPrices(product, foreign);
+
 async function offerPrices(product: ProductRow, foreign: boolean): Promise<{ de: string; por: string } | null> {
   const promo = await promoConfig();
   if (foreign) {
