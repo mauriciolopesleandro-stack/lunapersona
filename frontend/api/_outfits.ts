@@ -39,11 +39,13 @@ const DANCE_DAY = [
 ];
 // 05/12: 3.111 visitas ao perfil e so 31 cliques no link num dia; a chamada passa a
 // ser "comenta QUERO" (a resposta automatica do Business Suite manda o link na DM)
+// 05/12 (2): 93% dos seguidores sao de fora (Ira, Egito, India, EUA...): a chamada vai
+// tambem em ingles, com a mesma palavra QUERO (e a que a resposta automatica reconhece)
 const DANCE_CALL = [
-  "Comenta QUERO que eu te mando meu cantinho secreto 🔥",
-  "Comenta QUERO que eu te chamo no direct 😏",
-  "Quer ver o que não posso postar aqui? Comenta QUERO 🤫",
-  "Comenta QUERO e eu te mando o resto 😈",
+  "Comenta QUERO que eu te mando meu cantinho secreto 🔥 🌎 Comment QUERO and I'll DM you my secret page 🔥",
+  "Comenta QUERO que eu te chamo no direct 😏 🌎 Comment QUERO and I'll slide into your DMs 😏",
+  "Quer ver o que não posso postar aqui? Comenta QUERO 🤫 🌎 Want to see what I can't post here? Comment QUERO 🤫",
+  "Comenta QUERO e eu te mando o resto 😈 🌎 Comment QUERO and I'll send you the rest 😈",
 ];
 export function danceCaption(at: string | number | Date, seed = ""): string {
   const when = new Date(at);
