@@ -123,7 +123,7 @@ export async function cardOfferRows(): Promise<SalesButton[][]> {
   const link = await cardLink();
   if (link) rows.push([{ text: `💳 VIP channel — ${await cardPrice()} 🔥`, url: link }]);
   const cheapest = [...products].sort((a, b) => a.price_cents - b.price_cents)[0];
-  if (cheapest) rows.push([{ text: "⭐ Other ways to pay (stars / crypto)", callback_data: `buy:${cheapest.id}` }]);
+  if (cheapest) rows.push([{ text: "⭐ Pay with Telegram Stars (Apple Pay / Google Pay / UPI)", callback_data: `buy:${cheapest.id}` }]);
   return rows;
 }
 
