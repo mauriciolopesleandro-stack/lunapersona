@@ -243,7 +243,10 @@ function fanName(f: Pick<FanRow, "username" | "first_name" | "telegram_id">): st
 // how: "auto" (pela lingua do fa), "pix" (botao Pix) ou "estrelas" (botao das estrelas)
 async function buy(token: string, fan: FanRow, productId: string, chatId: number, site: string, lang?: string, how: "auto" | "pix" | "estrelas" | "intl" = "auto"): Promise<void> {
   if (!/^[0-9a-f-]{36}$/i.test(productId)) return;
-  const [sold] = (await productsForSale()).filter((p) => p.id === productId);
+  const [listed] = (await productsForSale()).filter((p) => p.id === productId);
+  // 05/12: oferta individual do "recuperar pagamento" (preco da promocao so para ele por 24 h)
+  const { withOffer } = await import("./_sales_recover.js");
+  const sold = listed ? await withOffer(listed, fan.id) : listed;
   if (!sold) {
     await telegram(token, "sendMessage", { chat_id: chatId, text: "Esse pacote não está mais disponível. Veja os outros:" });
     await sendMenu(token, chatId, fan);
