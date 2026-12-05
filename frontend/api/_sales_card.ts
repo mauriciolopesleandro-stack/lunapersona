@@ -62,7 +62,7 @@ export async function setFanvueLink(link: string | null, price?: string | null):
   await storeSet(FANVUE_KEY, clean);
 }
 
-async function fanvueRow(): Promise<SalesButton[] | null> {
+export async function fanvueRow(): Promise<SalesButton[] | null> {
   const link = await fanvueLink();
   return link ? [{ text: `💳 Pay by card (Fanvue) — ${await fanvuePrice()} 🔥`, url: link }] : null;
 }
@@ -118,12 +118,13 @@ export async function cardOfferRows(): Promise<SalesButton[][]> {
     .filter((x) => x.c)
     .sort((a, b) => a.p.price_cents - b.p.price_cents)
     .map((x) => [{ text: `💳 ${labels[x.i].split(" — ")[0]} — ${x.c.price}`.trim(), url: x.c.link }]);
-  const fv = await fanvueRow();
-  if (fv) rows.unshift(fv);
   const link = await cardLink();
   if (link) rows.push([{ text: `💳 VIP channel — ${await cardPrice()} 🔥`, url: link }]);
   const cheapest = [...products].sort((a, b) => a.price_cents - b.price_cents)[0];
   if (cheapest) rows.push([{ text: "⭐ Pay with Telegram Stars (Apple Pay / Google Pay / UPI)", callback_data: `buy:${cheapest.id}` }]);
+  // 05/12: Fanvue embaixo das estrelas
+  const fv = await fanvueRow();
+  if (fv) rows.push(fv);
   return rows;
 }
 
@@ -144,9 +145,8 @@ export async function cardOfferRowsBr(): Promise<SalesButton[][]> {
 // botao do cartao (so para quem e de fora do Brasil). Com o pacote escolhido:
 // primeiro o cartao daquele pacote (se tiver link), depois o VIP por assinatura.
 export async function cardRows(product?: { id: string } | null): Promise<SalesButton[][]> {
+  // 05/12: a Fanvue saiu daqui e vai embaixo das estrelas (abroadRows / buyButtons)
   const rows: SalesButton[][] = [];
-  const fv = await fanvueRow().catch(() => null);
-  if (fv) rows.push(fv);
   const own = product ? await cardProduct(product.id).catch(() => null) : null;
   if (own) rows.push([{ text: `💳 Pay with card${own.price ? ` — ${own.price}` : ""} 🔥`, url: own.link }]);
   const link = await cardLink();
