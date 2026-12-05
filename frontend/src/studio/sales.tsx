@@ -80,6 +80,7 @@ export interface Status {
   cardProducts?: Record<string, { link: string; price: string }>; // avulsos no cartao (30/11)
   brinde?: { kind: string; at: string; until?: string | null } | null; // brinde dos 1.000 seguidores (29/11)
   recover?: Recover | null; // recuperar pagamento abandonado (05/12)
+  bumpUpsell?: { bump: boolean; upsell: boolean } | null; // order bump e upsell (05/12)
 }
 interface Recover {
   enabled: boolean;
@@ -250,6 +251,37 @@ function RecoverPanel({ data, products, busy, run }: { data: Recover; products: 
           onClick={() => run("recover-toggle", { action: "recover-save", ...data, enabled: !data.enabled }, data.enabled ? "Recuperação desligada." : "Recuperação ligada.")}
         >
           {busy === "recover-toggle" ? "..." : data.enabled ? "Desligar" : "Ligar"}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function BumpPanel({ data, busy, run }: { data: { bump: boolean; upsell: boolean }; busy: string | null; run: (key: string, body: object, done?: string) => Promise<boolean> }) {
+  const toggle = (key: "bump" | "upsell") =>
+    run(`bump-${key}`, { action: "bump-save", ...data, [key]: !data[key] }, `${key === "bump" ? "Order bump" : "Upsell"} ${data[key] ? "desligado" : "ligado"}.`);
+  return (
+    <section className="st-panel st-settings">
+      <h2>🛒 Order bump e upsell</h2>
+      <p className="st-hint">
+        Order bump: quando o fã toca no Ensaio (ou no Álbum) pelo menu, antes de cobrar vem a pergunta “leva também o Álbum (ou o Ensaio) por só + R$ 4,90?”
+        (fora do Brasil: + ⭐ 75). Um pagamento só; pago, chegam os dois. Upsell: logo depois que o fã paga o Ensaio ou o Álbum (sem VIP), “entra no VIP com
+        desconto só nos próximos 10 minutos”, com o preço da Promoção do VIP (no máximo 1 por fã por dia).
+      </p>
+      <p className={data.bump ? "st-ok" : "st-hint"}>Order bump: {data.bump ? "ligado" : "desligado"}</p>
+      <p className={data.upsell ? "st-ok" : "st-hint"}>Upsell do VIP: {data.upsell ? "ligado" : "desligado"}</p>
+      <div className="st-row">
+        <button type="button" className="st-btn" disabled={busy !== null} onClick={() => run("bump-test", { action: "bump-test", lang: "pt" }, "O teste chegou no seu Telegram (bot de vendas).")}>
+          {busy === "bump-test" ? "Mandando..." : "🧪 Testar em mim"}
+        </button>
+        <button type="button" className="st-btn" disabled={busy !== null} onClick={() => run("bump-test-en", { action: "bump-test", lang: "en" }, "O teste (inglês) chegou no seu Telegram.")}>
+          {busy === "bump-test-en" ? "Mandando..." : "🧪 Testar (inglês)"}
+        </button>
+        <button type="button" className={data.bump ? "st-btn" : "st-btn st-btn-primary"} disabled={busy !== null} onClick={() => toggle("bump")}>
+          {data.bump ? "Desligar order bump" : "Ligar order bump"}
+        </button>
+        <button type="button" className={data.upsell ? "st-btn" : "st-btn st-btn-primary"} disabled={busy !== null} onClick={() => toggle("upsell")}>
+          {data.upsell ? "Desligar upsell" : "Ligar upsell"}
         </button>
       </div>
     </section>
@@ -708,6 +740,7 @@ export function SalesPage({ onFolders }: { onFolders: () => void }) {
           <CtaEditor cta={status.cta} products={status.products.filter((p) => p.active)} previews={status.previews.length} busy={busy} run={run} onFolders={onFolders} />
 
           {status.connected && <ChamadaPanel chamada={status.chamada} busy={busy} run={run} />}
+          {status.connected && status.bumpUpsell && <BumpPanel data={status.bumpUpsell} busy={busy} run={run} />}
           {status.connected && status.recover && <RecoverPanel data={status.recover} products={status.products.filter((p) => p.active)} busy={busy} run={run} />}
           {status.connected && status.brinde && <BrindePanel brinde={status.brinde} busy={busy} run={run} />}
           {status.connected && <FanvuePanel link={status.fanvueLink ?? null} price={status.fanvuePrice ?? "$7.99/month"} busy={busy} run={run} />}

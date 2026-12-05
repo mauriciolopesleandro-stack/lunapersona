@@ -241,7 +241,7 @@ function fanName(f: Pick<FanRow, "username" | "first_name" | "telegram_id">): st
 }
 
 // how: "auto" (pela lingua do fa), "pix" (botao Pix) ou "estrelas" (botao das estrelas)
-async function buy(token: string, fan: FanRow, productId: string, chatId: number, site: string, lang?: string, how: "auto" | "pix" | "estrelas" | "intl" = "auto"): Promise<void> {
+async function buy(token: string, fan: FanRow, productId: string, chatId: number, site: string, lang?: string, how: "auto" | "pix" | "estrelas" | "intl" = "auto", bump?: "y" | "n"): Promise<void> {
   if (!/^[0-9a-f-]{36}$/i.test(productId)) return;
   const [listed] = (await productsForSale()).filter((p) => p.id === productId);
   // 05/12: oferta individual do "recuperar pagamento" (preco da promocao so para ele por 24 h)
@@ -259,7 +259,13 @@ async function buy(token: string, fan: FanRow, productId: string, chatId: number
   const foreign = (await fanAbroad(fan.id)) ?? isForeign(lang);
   // fora do Brasil: o nome do pacote em ingles na fatura e na pagina da cripto
   const { ctaConfig } = await import("./_sales_cta.js");
-  const product = foreign ? { ...sold, title: titleEn(sold, (await ctaConfig()).titlesEn) } : sold;
+  let product = foreign ? { ...sold, title: titleEn(sold, (await ctaConfig()).titlesEn) } : sold;
+  // 05/12 order bump: pelo menu (Ensaio/Album), antes de cobrar, a pergunta do par;
+  // com oferta individual valendo (recuperar/upsell) nao pergunta
+  const bumps = await import("./_sales_bump.js");
+  const { offerActive } = await import("./_sales_recover.js");
+  if (how === "auto" && !bump && !(await offerActive(fan.id, sold.id)) && (await bumps.askBump(token, fan, sold, chatId, foreign).catch(() => false))) return;
+  if (bump === "y") product = await bumps.bumpedProduct(fan, product);
   const pixRow = [{ text: "🇧🇷 Pix (Brasil)", callback_data: `pix:${product.id}` }];
   // fora do Brasil (Telegram em outra lingua): primeiro o cartao (fatura em
   // estrelas: cartao, Apple Pay ou Google Pay no Telegram), com cripto e Pix de
@@ -384,6 +390,10 @@ export default async function salesHook(req: IncomingMessage, res: ServerRespons
         await askAge(token, chatId, cb.from.language_code);
       } else if (kind === "buy") {
         await buy(token, fan, arg ?? "", chatId, baseUrl(req), cb.from.language_code);
+      } else if (kind === "bump") {
+        // order bump: "bump:<pacote>:y" (leva o par junto) ou ":n" (so o pacote)
+        const [, pid, answer] = (cb.data ?? "").split(":");
+        await buy(token, fan, pid ?? "", chatId, baseUrl(req), cb.from.language_code, "auto", answer === "y" ? "y" : "n");
       } else if (kind === "stars" || kind === "pix" || kind === "intl") {
         await buy(token, fan, arg ?? "", chatId, baseUrl(req), cb.from.language_code, kind === "stars" ? "estrelas" : kind === "intl" ? "intl" : "pix");
       } else if (kind === "intlpaid") {

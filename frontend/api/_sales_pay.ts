@@ -457,6 +457,9 @@ export async function deliver(order: OrderRow, salesToken: string): Promise<void
     await audit("venda", "sales_orders", order.id, { produto: product.slug, valor: order.amount_cents, parcela: order.installment });
     const what = order.installment && order.installment > 1 ? `renovou “${product.title}” (parcela ${order.installment})` : `comprou “${product.title}”`;
     await adminNotice(`💰 Venda! ${fanName(fan)} ${what} por ${paidWithText(order)}.`);
+    // 05/12: o par do order bump e o upsell do VIP (nunca derruba a entrega)
+    const { afterDelivery } = await import("./_sales_bump.js");
+    await afterDelivery(salesToken, order, fan, product).catch(() => undefined);
   } catch (e) {
     const error = (e instanceof Error ? e.message : String(e)).slice(0, 300);
     await dbUpdate("sales_orders", `id=eq.${order.id}`, { note: `Entrega: ${error}` });

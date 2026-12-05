@@ -58,6 +58,9 @@ export function suggestedStars(product: Pick<ProductRow, "kind">): number {
 // promo_stars: preco da promocao do dia (withPromo em _sales_promo.ts), so se for menor
 export function starsPrice(product: Pick<ProductRow, "id" | "kind" | "billing"> & { promo_stars?: number }, config: StarsConfig): number | null {
   if (!config.enabled || product.billing === "mensal") return null;
+  // order bump (05/12): o valor somado em estrelas
+  const fixed = Number((product as { fixed_stars?: number }).fixed_stars);
+  if (Number.isInteger(fixed) && fixed >= STARS_MIN && fixed <= STARS_MAX) return fixed;
   const own = Number(config.prices[product.id]);
   const stars = Math.min(STARS_MAX, Number.isInteger(own) && own >= STARS_MIN ? own : suggestedStars(product));
   const promo = Number(product.promo_stars);
