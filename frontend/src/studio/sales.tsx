@@ -79,6 +79,14 @@ export interface Status {
   fanvuePrice?: string;
   cardProducts?: Record<string, { link: string; price: string }>; // avulsos no cartao (30/11)
   brinde?: { kind: string; at: string; until?: string | null } | null; // brinde dos 1.000 seguidores (29/11)
+  recover?: Recover | null; // recuperar pagamento abandonado (05/12)
+}
+interface Recover {
+  enabled: boolean;
+  firstPt: string;
+  firstEn: string;
+  secondPt: string;
+  secondEn: string;
 }
 interface Chamada {
   id: string;
@@ -187,6 +195,67 @@ function CardLinkPanel({ link, price, busy, run, products, cardProducts }: { lin
 }
 
 // 04/12: Fanvue para os gringos (cartao de qualquer pais). Sem link o botao nao aparece.
+function RecoverPanel({ data, products, busy, run }: { data: Recover; products: Product[]; busy: string | null; run: (key: string, body: object, done?: string) => Promise<boolean> }) {
+  const [draft, setDraft] = useState<Recover>(data);
+  const [pack, setPack] = useState(products[products.length - 1]?.id ?? "");
+  const set = (patch: Partial<Recover>) => setDraft((d) => ({ ...d, ...patch }));
+  const changed = JSON.stringify({ ...draft, enabled: data.enabled }) !== JSON.stringify(data);
+  return (
+    <section className="st-panel st-settings">
+      <h2>🔁 Recuperar pagamento abandonado</h2>
+      <p className="st-hint">
+        Automático, para quem tocou em pagar e não pagou (+18, sem bloqueio, sem VIP, sem compra depois). 1º toque: 20 min depois da fatura em
+        estrelas, um lembrete com o botão de pagar (o Pix já tem o lembrete dele), no máximo 1 por fã por dia. 2º toque: 20 h depois de qualquer
+        pagamento pendente, “guardei pra você” com o preço da Promoção valendo só para ele por 24 h (uma vez por fã a cada 7 dias). Fã de fora recebe
+        em inglês com o preço em estrelas. Use {"{nome}"}, {"{pacote}"} e, no 2º toque, {"{de}"} e {"{por}"}.
+      </p>
+      <p className={data.enabled ? "st-ok" : "st-hint"}>{data.enabled ? "Ligado: os toques saem sozinhos." : "Desligado: nada sai. Teste em você antes de ligar."}</p>
+      <label className="st-field">
+        <span>1º toque (português)</span>
+        <textarea className="st-input" rows={3} maxLength={900} value={draft.firstPt} onChange={(e) => set({ firstPt: e.target.value })} />
+      </label>
+      <label className="st-field">
+        <span>1º toque (inglês)</span>
+        <textarea className="st-input" rows={3} maxLength={900} value={draft.firstEn} onChange={(e) => set({ firstEn: e.target.value })} />
+      </label>
+      <label className="st-field">
+        <span>2º toque (português)</span>
+        <textarea className="st-input" rows={3} maxLength={900} value={draft.secondPt} onChange={(e) => set({ secondPt: e.target.value })} />
+      </label>
+      <label className="st-field">
+        <span>2º toque (inglês)</span>
+        <textarea className="st-input" rows={3} maxLength={900} value={draft.secondEn} onChange={(e) => set({ secondEn: e.target.value })} />
+      </label>
+      <div className="st-row">
+        <button type="button" className="st-btn" disabled={busy !== null || !changed} onClick={() => run("recover-save", { action: "recover-save", ...draft, enabled: data.enabled }, "Textos salvos.")}>
+          {busy === "recover-save" ? "Salvando..." : "Salvar textos"}
+        </button>
+        <select className="st-input" style={{ maxWidth: 220 }} value={pack} onChange={(e) => setPack(e.target.value)}>
+          {products.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.title}
+            </option>
+          ))}
+        </select>
+        <button type="button" className="st-btn" disabled={busy !== null || !pack} onClick={() => run("recover-test", { action: "recover-test", product_id: pack, lang: "pt" }, "Os dois toques chegaram no seu Telegram (bot de vendas).")}>
+          {busy === "recover-test" ? "Mandando..." : "🧪 Testar em mim"}
+        </button>
+        <button type="button" className="st-btn" disabled={busy !== null || !pack} onClick={() => run("recover-test-en", { action: "recover-test", product_id: pack, lang: "en" }, "Os dois toques (inglês) chegaram no seu Telegram.")}>
+          {busy === "recover-test-en" ? "Mandando..." : "🧪 Testar (inglês)"}
+        </button>
+        <button
+          type="button"
+          className={data.enabled ? "st-btn" : "st-btn st-btn-primary"}
+          disabled={busy !== null || changed}
+          onClick={() => run("recover-toggle", { action: "recover-save", ...data, enabled: !data.enabled }, data.enabled ? "Recuperação desligada." : "Recuperação ligada.")}
+        >
+          {busy === "recover-toggle" ? "..." : data.enabled ? "Desligar" : "Ligar"}
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function FanvuePanel({ link, price, busy, run }: { link: string | null; price: string; busy: string | null; run: (key: string, body: object, done?: string) => Promise<boolean> }) {
   const [value, setValue] = useState(link ?? "");
   const [cost, setCost] = useState(price);
@@ -639,6 +708,7 @@ export function SalesPage({ onFolders }: { onFolders: () => void }) {
           <CtaEditor cta={status.cta} products={status.products.filter((p) => p.active)} previews={status.previews.length} busy={busy} run={run} onFolders={onFolders} />
 
           {status.connected && <ChamadaPanel chamada={status.chamada} busy={busy} run={run} />}
+          {status.connected && status.recover && <RecoverPanel data={status.recover} products={status.products.filter((p) => p.active)} busy={busy} run={run} />}
           {status.connected && status.brinde && <BrindePanel brinde={status.brinde} busy={busy} run={run} />}
           {status.connected && <FanvuePanel link={status.fanvueLink ?? null} price={status.fanvuePrice ?? "$7.99/month"} busy={busy} run={run} />}
           {status.connected && <CardLinkPanel link={status.cardLink ?? null} price={status.cardPrice ?? "$6.99/month"} busy={busy} run={run} products={status.products} cardProducts={status.cardProducts ?? {}} />}

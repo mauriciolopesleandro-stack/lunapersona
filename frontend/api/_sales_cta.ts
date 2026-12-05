@@ -539,6 +539,10 @@ export async function ctaTick(): Promise<number> {
       sent++;
     }
 
+    // 05/12: recuperar pagamento abandonado (estrelas em 20 min, oferta em 20 h), se ligado
+    const { recoverTick } = await import("./_sales_recover.js");
+    sent += await recoverTick(token).catch(() => 0);
+
     // a partir de quando ha registro por dia (dias anteriores aparecem "sem registro")
     if (storeConfigured() && !(await storeGet(LOG_SINCE_KEY))) await storeSet(LOG_SINCE_KEY, brDay());
 

@@ -34,6 +34,8 @@ import { DEFAULT_PERSONA, personaId, personaPath, personaText, runAs } from "./_
 //   POST { action: "chamada-prepare" }   chamada para quem nao pagou: monta e manda o exemplo ao administrador
 //   POST { action: "chamada-send", id }  envia a chamada preparada (aos poucos)
 //   POST { action: "chamada-cancel", id } para a chamada
+//   POST { action: "recover-save", enabled, firstPt, firstEn, secondPt, secondEn }  recuperar pagamento abandonado (05/12)
+//   POST { action: "recover-test", product_id, lang }  manda os dois toques para o administrador
 //   POST { action: "forget" }            desliga o bot de vendas
 //   POST { action: "product", id, ... }  muda nome, descricao, preco, dias de acesso, ativo
 //   POST { action: "media-url", product_id, mime_type, size_bytes }
@@ -505,6 +507,7 @@ async function status() {
       suggested: Object.fromEntries(products.map((p) => [p.id, suggestedUsd(p)])),
     })),
     chamada: await chamadaStatus().catch(() => null),
+    recover: await (await import("./_sales_recover.js")).recoverConfig().catch(() => null),
   };
 }
 
@@ -947,6 +950,24 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         throw new Problem(400, e instanceof Error ? e.message : String(e));
       }
       await audit("cartao_link", "sales", null, { link: String(body.link ?? "").slice(0, 200) });
+    } else if (body.action === "recover-save") {
+      // 05/12: recuperar pagamento abandonado (liga/desliga e textos)
+      const { saveRecover } = await import("./_sales_recover.js");
+      try {
+        await saveRecover(body);
+      } catch (e) {
+        throw new Problem(400, e instanceof Error ? e.message : String(e));
+      }
+      await audit("recuperar_pagamento", "sales", null, { ligado: Boolean(body.enabled) });
+    } else if (body.action === "recover-test") {
+      const { recoverTest } = await import("./_sales_recover.js");
+      const chat = await adminChat();
+      const [me] = await dbSelect<FanRow>("fans", `select=*&telegram_id=eq.${chat}`);
+      try {
+        await recoverTest(needToken(), me, String(body.product_id ?? ""), body.lang === "en");
+      } catch (e) {
+        throw new Problem(400, e instanceof Error ? e.message : String(e));
+      }
     } else if (body.action === "fanvue-link") {
       const { setFanvueLink } = await import("./_sales_card.js");
       try {
