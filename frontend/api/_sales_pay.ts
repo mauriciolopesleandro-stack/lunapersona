@@ -505,6 +505,38 @@ async function deliverVip(order: OrderRow, fan: FanRow, product: ProductRow, sal
   return until;
 }
 
+// 05/12: VIP pago que nao entrou no canal (convite de 24 h venceu): convite novo.
+// Devolve "ja-no-canal" se ele ja e membro, "sem-vip" se nao tem VIP valendo.
+export async function resendVipInvite(fan: FanRow, salesToken: string): Promise<"enviado" | "ja-no-canal" | "sem-vip"> {
+  const until = await activeVip(fan.id);
+  if (!until) return "sem-vip";
+  const channel = await telegramChannel();
+  const admin = await telegramConfig();
+  if (!channel || !admin.token) throw new Error("o canal VIP não está conectado (Meu perfil → Canal +18)");
+  const member = await telegram<{ status: string }>(admin.token, "getChatMember", { chat_id: channel.id, user_id: fan.telegram_id }).catch(() => null);
+  if (member && ["member", "administrator", "creator"].includes(member.status)) return "ja-no-canal";
+  await telegram(admin.token, "unbanChatMember", { chat_id: channel.id, user_id: fan.telegram_id, only_if_banned: true }).catch(() => undefined);
+  const invite = await telegram<{ invite_link: string }>(admin.token, "createChatInviteLink", {
+    chat_id: channel.id,
+    name: `VIP ${fan.telegram_id}`.slice(0, 32),
+    member_limit: 1,
+    expire_date: Math.floor(Date.now() / 1000) + INVITE_HOURS * 3600,
+  });
+  if (!invite.invite_link) throw new Error("o Telegram não criou o convite do canal");
+  const { fanLang } = await import("./_sales_lang.js");
+  const en = (await fanLang(fan)) === "en";
+  const name = (fan.first_name ?? "").trim().split(/\s+/)[0] || (en ? "babe" : "amor");
+  await telegram(salesToken, "sendMessage", {
+    chat_id: fan.telegram_id,
+    text: en
+      ? `${name}, your VIP is active until ${day(until)} 💎 but you haven't joined my channel yet! Tap below to come in (this invite is only yours, valid for ${INVITE_HOURS} h) 😘`
+      : `${name}, seu VIP tá ativo até ${day(until)} 💎 mas você ainda não entrou no meu canal! Toca aqui embaixo pra entrar (o convite é só seu e vale por ${INVITE_HOURS} h) 😘`,
+    reply_markup: { inline_keyboard: [[{ text: en ? "💎 Join the VIP channel" : "💎 Entrar no canal VIP", url: invite.invite_link }]] },
+    protect_content: true,
+  });
+  return "enviado";
+}
+
 // fim do VIP mais longo ainda valendo (de qualquer VIP: avulso ou mensal);
 // withGrace: conta tambem o VIP vencido ha menos de 3 dias (ainda no canal)
 export async function activeVip(fanId: string, withGrace = false): Promise<string | null> {

@@ -1035,6 +1035,23 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       } catch (e) {
         throw new Problem(400, e instanceof Error ? e.message : String(e));
       }
+    } else if (body.action === "vip-invite") {
+      // 05/12: VIP pago que nao entrou no canal recebe um convite novo
+      const fanId = String(body.fan_id ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(fanId)) throw new Problem(400, "Fã inválido.");
+      const [fan] = await dbSelect<FanRow>("fans", `select=*&id=eq.${fanId}`);
+      if (!fan) throw new Problem(404, "Fã não encontrado.");
+      if (fan.blocked_at) throw new Problem(400, "Esse fã bloqueou o bot.");
+      const { resendVipInvite } = await import("./_sales_pay.js");
+      let result: string;
+      try {
+        result = await resendVipInvite(fan, needToken());
+      } catch (e) {
+        throw new Problem(400, `Não consegui mandar: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      if (result === "ja-no-canal") throw new Problem(400, "Esse fã já está no canal VIP.");
+      if (result === "sem-vip") throw new Problem(400, "Esse fã não tem VIP valendo.");
+      await audit("vip_convite", "fans", fan.id, {}).catch(() => undefined);
     } else if (body.action === "fan-help") {
       // fa que tentou pagar e nao conseguiu: manda o guia de pagamento com os botoes
       const fanId = String(body.fan_id ?? "");
