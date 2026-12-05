@@ -739,7 +739,9 @@ class Naiaflow:
         # 05/12: +18 com referencia vai so com o prompt curto (a IMG1 leva o resto;
         # texto a mais faz a Naiaflow mudar o rosto e o corpo da persona)
         if simple and reference:
-            box.fill(prompt)
+            # 05/12: uma frase curta na frente para a pose vir da IMG1 (o texto da IA
+            # leu "de costas" numa foto de frente e a Naiaflow seguiu o texto)
+            box.fill("Mesma pose, ângulo e enquadramento da IMG1. " + prompt)
         else:
             box.fill((REFERENCE_POSE if reference and copy_pose else "") + prompt + (REFERENCE_IDENTITY if reference else ""))
         self._create_button().click()

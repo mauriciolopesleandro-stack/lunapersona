@@ -23,6 +23,7 @@ Regras:
 - Diga só a cena: o que ela está fazendo e a posição (ex.: "Luna de quatro na cama com o parceiro atrás", "Luna sentada no colo do parceiro no sofá", "Luna deitada na cama, nua, olhando para a câmera").
 - Nada de rosto, cabelo, corpo, idade, roupa em detalhe, câmera, luz ou cenário em detalhe: a IMG1 já mostra tudo isso.
 - Nunca escreva "jovem", "novinho", "novinha", "garoto" ou qualquer idade. Se houver um homem, chame só de "o parceiro".
+- Cuidado com frente e costas (05/12: foto de frente, sentada com as pernas abertas e a cabeça jogada para trás, virou "sentada de costas" e a Naiaflow seguiu o texto): "de costas" só se a câmera vê as costas e o bumbum; seios ou barriga à mostra é "de frente". Na dúvida, não diga o lado.
 - Ignore marcas d'água, textos, ícones e números do print.
 Responda só com o texto do prompt, sem rótulo, sem aspas e sem explicação.`;
 }
