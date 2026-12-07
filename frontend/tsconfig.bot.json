@@ -1,0 +1,19 @@
+{
+  // Compila so a pasta api/ para rodar o bot fora da Vercel (bot-local/).
+  // Nao mexe no build do site (tsconfig.json continua igual).
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"],
+    "outDir": ".bot-build",
+    "rootDir": ".",
+    "skipLibCheck": true,
+    "strict": false,
+    "noEmitOnError": false,
+    "resolveJsonModule": true,
+    "esModuleInterop": true
+  },
+  "include": ["api/**/*.ts"]
+}
