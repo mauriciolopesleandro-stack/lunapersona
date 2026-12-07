@@ -48,10 +48,14 @@ export async function forgetBrinde(fanId: string): Promise<void> {
   await storeDelete(`luna:brinde-recebeu:${fanId}`).catch(() => undefined);
 }
 
+// 07/12: brinde de boas-vindas para todo fa novo (sem prazo); os precos so aparecem
+// quando ele toca em "Quero ver mais" (callback "more" em _sales_bot.ts). Antes os
+// pacotes vinham logo depois da idade e 56% bloqueava o bot em poucos minutos.
 const TEXT = {
-  pt: "🎁 {nome}, esse é o meu presente pelos 1.000 seguidores… sem borrão, só pra você 😏🔥 Gostou? Tem muito mais nos pacotes aqui embaixo 👇",
-  en: "🎁 {nome}, this is my gift for 1,000 followers… no blur, just for you 😏🔥 Like it? There's much more in the packages below 👇",
+  pt: "🎁 {nome}, um presentinho de boas-vindas… sem borrão, só pra você 😏🔥\n\nGostou? Tem muito mais guardado aqui 👇",
+  en: "🎁 {nome}, a little welcome gift… no blur, just for you 😏🔥\n\nLike it? There's much more waiting for you 👇",
 };
+const MORE = { pt: "🔥 Quero ver mais", en: "🔥 Show me more" };
 
 // manda o brinde uma vez por fa; true se mandou
 export async function sendBrinde(token: string, chatId: number, fan: { id: string; first_name: string | null }, lang: FanLang): Promise<boolean> {
@@ -59,14 +63,17 @@ export async function sendBrinde(token: string, chatId: number, fan: { id: strin
   if (!b) return false;
   if (!(await storeSetIfAbsent(`luna:brinde-recebeu:${fan.id}`, "1", GOT_TTL).catch(() => false))) return false;
   const en = lang === "en";
+  let sent = true;
   const name = (fan.first_name ?? "").trim().split(/\s+/)[0] || (en ? "babe" : "amor");
   await telegram(token, b.kind === "video" ? "sendVideo" : "sendPhoto", {
     chat_id: chatId,
     [b.kind === "video" ? "video" : "photo"]: b.file_id,
     caption: (en ? TEXT.en : TEXT.pt).split("{nome}").join(name),
     protect_content: true,
+    reply_markup: { inline_keyboard: [[{ text: en ? MORE.en : MORE.pt, callback_data: "more" }]] },
   }).catch(async () => {
     await forgetBrinde(fan.id);
+    sent = false;
   });
-  return true;
+  return sent;
 }

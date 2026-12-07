@@ -316,10 +316,10 @@ async function buyButtons(lang: FanLang = "pt"): Promise<{ text: string; callbac
       .sort((a, b) => a.p.price_cents - b.p.price_cents)
       .map((x) => [{ text: `💳 ${labels[x.i].split(" — ")[0]} — card ${x.c.price}`.trim(), url: x.c.link }]);
     rows.unshift(...(await cardRows()), ...avulsos);
-    // 05/12: Fanvue embaixo dos pacotes (estrelas)
+    // 07/12: Fanvue (cartao) em PRIMEIRO para quem e de fora (cripto nao converteu)
     const { fanvueRow } = await import("./_sales_card.js");
     const fv = await fanvueRow().catch(() => null);
-    if (fv) rows.push(fv);
+    if (fv) rows.unshift(fv);
   }
   return rows;
 }

@@ -378,14 +378,19 @@ export default async function salesHook(req: IncomingMessage, res: ServerRespons
           // br / int: o fa disse onde mora (lingua e pagamento); "yes" (botao antigo): lingua do Telegram
           if (arg !== "yes") await setAbroad(fan.id, arg === "int");
           const lang: FanLang = arg === "int" ? "en" : arg === "br" ? "pt" : langOf(cb.from.language_code) ?? "pt";
-          // 29/11: brinde dos 1.000 seguidores (uma vez por fa, se ligado no estudio)
-          await (await import("./_sales_brinde.js")).sendBrinde(token, chatId, fan, lang).catch(() => false);
+          // 07/12: brinde primeiro (uma vez por fa, se ligado no estudio) com "Quero ver mais";
+          // os pacotes so vem quando ele toca (callback "more"). Sem brinde: como antes.
+          const gift = await (await import("./_sales_brinde.js")).sendBrinde(token, chatId, fan, lang).catch(() => false);
           // boas-vindas com o nome, a previa e os pacotes (sem pacote pronto: o menu avisa)
-          if (!(await sendWelcome(token, fan, chatId, lang))) await sendMenu(token, chatId, fan, lang);
+          if (!gift && !(await sendWelcome(token, fan, chatId, lang))) await sendMenu(token, chatId, fan, lang);
         } else {
           const en = langOf(cb.from.language_code) === "en";
           await telegram(token, "sendMessage", { chat_id: chatId, text: en ? "All right! This bot is for adults (18+) only. Bye 👋" : "Tudo bem! Este bot é só para maiores de 18 anos. Até mais 👋" });
         }
+      } else if (kind === "more" && fan.adult_confirmed_at) {
+        // 07/12: tocou em "Quero ver mais" no brinde -> boas-vindas com os pacotes
+        const lang = await fanLang(fan);
+        if (!(await sendWelcome(token, fan, chatId, lang))) await sendMenu(token, chatId, fan, lang);
       } else if (!fan.adult_confirmed_at) {
         await askAge(token, chatId, cb.from.language_code);
       } else if (kind === "buy") {

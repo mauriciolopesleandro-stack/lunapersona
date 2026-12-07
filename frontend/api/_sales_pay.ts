@@ -248,11 +248,11 @@ export async function abroadRows(product: ProductRow, skip: "intl" | "estrelas" 
   const stars = skip === "estrelas" ? null : starsPrice(product, await starsConfig().catch(() => ({ enabled: false, prices: {} })));
   // 23/11: UPI no botao (India e 28% do publico da Cleuza; as estrelas saem pela Google Play com UPI)
   if (stars) rows.push([{ text: `💳 Card / UPI / Apple Pay / Google Pay — ⭐ ${stars}`, callback_data: `stars:${product.id}` }]);
-  // 05/12: Fanvue (cartao, assinatura) logo embaixo das estrelas
+  // 07/12: Fanvue (cartao, assinatura) em primeiro para quem e de fora
   if (who === "foreign") {
     const { fanvueRow } = await import("./_sales_card.js");
     const fv = await fanvueRow().catch(() => null);
-    if (fv) rows.push(fv);
+    if (fv) rows.unshift(fv);
   }
   const cents = skip === "intl" ? null : intlPrice(product, await intlConfig().catch(() => ({ enabled: false, apiKey: null, ipnSecret: null, prices: {} })));
   if (cents) rows.push([{ text: `🪙 Crypto (Litecoin / USDT) — ${usd(cents)}`, callback_data: `intl:${product.id}` }]);
