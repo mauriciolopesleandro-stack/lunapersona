@@ -68,3 +68,4 @@ luna-vox.backup.json
 # --- Bot local (compilado de frontend/api) ---
 frontend/.bot-build/
 bot-local/logs/
+worker/luna-worker.env.vercel
