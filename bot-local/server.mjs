@@ -89,3 +89,33 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, process.env.BOT_LISTEN || "127.0.0.1", () => {
   console.log(`Bot local no ar: http://${process.env.BOT_LISTEN || "127.0.0.1"}:${PORT} (saude: /saude)`);
 });
+
+// Porta interna (so este PC, NAO vai para o Funnel): o robo da Naiaflow (r=worker).
+// O worker confere a chave do robo (Bearer) como na Vercel.
+const INTERNAL_PORT = Number(process.env.BOT_INTERNAL_PORT || 8788);
+if (INTERNAL_PORT) {
+  http
+    .createServer(async (req, res) => {
+      const url = new URL(req.url ?? "/", "http://local");
+      const route = routeOf(url);
+      if (route !== "worker" && url.pathname !== "/saude") {
+        res.statusCode = 404;
+        res.end("not found");
+        return;
+      }
+      if (url.pathname === "/saude") {
+        res.end('{"ok":true,"interno":true}');
+        return;
+      }
+      try {
+        await handler(req, res);
+      } catch (e) {
+        console.error(new Date().toISOString(), "worker erro:", e?.message || e);
+        if (!res.headersSent) {
+          res.statusCode = 500;
+          res.end();
+        }
+      }
+    })
+    .listen(INTERNAL_PORT, "127.0.0.1", () => console.log(`Porta do robo: http://127.0.0.1:${INTERNAL_PORT}`));
+}
