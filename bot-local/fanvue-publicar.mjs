@@ -108,6 +108,22 @@ if (args.includes("--ligar")) {
 } else if (args.includes("--desligar")) {
   saveState({ ...state, ligado: false });
   console.log("desligado");
+} else if (args.includes("--pasta")) {
+  // post pronto do lote manual (cleuza/fanvue/posts/<pasta>): fotos + legenda.txt
+  const dir = path.resolve(args[args.indexOf("--pasta") + 1]);
+  const key = `pasta:${path.basename(dir)}`;
+  if (state.feitos[key]) throw new Error(`${path.basename(dir)} ja subiu no Fanvue`);
+  const txt = fs.readFileSync(path.join(dir, "legenda.txt"), "utf8");
+  const text = (txt.split(/Legenda \(copiar e colar\):\s*/i)[1] || "").trim();
+  if (!text) throw new Error("legenda.txt sem a legenda");
+  const media = fs.readdirSync(dir).filter((f) => /\.(jpe?g|png|webp|mp4|mov)$/i.test(f)).sort().map((f) => path.join(dir, f));
+  const uuids = [];
+  for (const f of media) uuids.push(await upload(f));
+  const audience = args.includes("--gratis") ? "followers-and-subscribers" : "subscribers";
+  const post = await fv("/posts", { method: "POST", body: JSON.stringify({ text, mediaUuids: uuids, audience }) });
+  state.feitos[key] = post.uuid || post.id || "ok";
+  saveState(state);
+  log(`Fanvue: ${path.basename(dir)} subiu (${uuids.length} foto(s), ${audience})`);
 } else if (args.includes("--post")) {
   const id = args[args.indexOf("--post") + 1];
   const [p] = await posts(`id=eq.${id}`);
