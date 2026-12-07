@@ -64,3 +64,7 @@ worker/__pycache__/
 conteudos/
 luna-vox.json
 luna-vox.backup.json
+
+# --- Bot local (compilado de frontend/api) ---
+frontend/.bot-build/
+bot-local/logs/
