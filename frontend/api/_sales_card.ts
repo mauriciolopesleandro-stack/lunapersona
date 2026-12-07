@@ -122,9 +122,9 @@ export async function cardOfferRows(): Promise<SalesButton[][]> {
   if (link) rows.push([{ text: `💳 VIP channel — ${await cardPrice()} 🔥`, url: link }]);
   const cheapest = [...products].sort((a, b) => a.price_cents - b.price_cents)[0];
   if (cheapest) rows.push([{ text: "⭐ Pay with Telegram Stars (Apple Pay / Google Pay / UPI)", callback_data: `buy:${cheapest.id}` }]);
-  // 05/12: Fanvue embaixo das estrelas
+  // 07/12: Fanvue em primeiro
   const fv = await fanvueRow();
-  if (fv) rows.push(fv);
+  if (fv) rows.unshift(fv);
   return rows;
 }
 
