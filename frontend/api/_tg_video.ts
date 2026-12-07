@@ -42,7 +42,8 @@ const SWAP_SECONDS = [5, 8, 10, 12]; // Trocar pessoa vai ate 12 s
 const CUT_REPLY = /^\s*(?:d[oe]s?\s*)?(\d{1,3})\s*(?:s|seg\w*)?\s*(?:ao?|at[ée]|-)\s*(\d{1,3})\s*(?:s|seg\w*)?\s*$/i;
 const DANCE_TAGS = ["#dancinha", "#trend", "#reelsbrasil"];
 
-type Kind = "danca" | "longo";
+// 07/12: "pronto" = video feito por ele (ja com a Luna): so agenda no Reels + TikTok, sem credito
+type Kind = "danca" | "longo" | "pronto";
 
 interface VideoOrder {
   id: string;
@@ -114,16 +115,19 @@ const segmentsOf = (v: VideoOrder) => (v.cut ? v.cut.seconds / LONG_SEGMENT : fu
 const trechos = (n: number) => `${n} trecho${n > 1 ? "s" : ""}`;
 const cutOf = (v: VideoOrder, from: number, seconds: number) => longCut(v.duration ?? 0, from, seconds);
 // Copiar movimento: 1 credito por segundo + 1 do clone; video longo: 6 por trecho
-const creditsOf = (v: VideoOrder) => (v.kind === "longo" ? segmentsOf(v) * (LONG_SEGMENT + 1) : v.seconds + 1);
+const creditsOf = (v: VideoOrder) => (v.kind === "pronto" ? 0 : v.kind === "longo" ? segmentsOf(v) * (LONG_SEGMENT + 1) : v.seconds + 1);
 const outfitText = (v: VideoOrder) => (v.outfitRef ? "a da foto que você mandou" : v.outfitName ?? "igual ao vídeo");
 const plural = (n: number) => `${n} crédito${n > 1 ? "s" : ""}`;
 // dancinha no Trocar pessoa (o padrao desde 06/11): a cena e a roupa vem do video
 const isSwap = (v: VideoOrder) => v.kind === "danca" && v.swap !== false;
 const secondsFor = (v: VideoOrder) => (isSwap(v) ? SWAP_SECONDS : DANCE_SECONDS);
+const canReady = (v: VideoOrder) => !!(v.path || v.tgFile);
+const READY_BUTTON = (v: VideoOrder) => [{ text: "📤 Só agendar (vídeo pronto, sem crédito)", callback_data: `vd:${v.id}:pronto` }];
 const canLong = (v: VideoOrder) => !!(v.path || v.tgFile) && v.duration !== undefined && v.duration >= LONG_SEGMENT && v.duration <= LONG_MAX_SECONDS;
 
 function kindButtons(v: VideoOrder) {
   const rows: { text: string; callback_data: string }[][] = [[{ text: "💃 Dancinha (Reels + TikTok)", callback_data: `vd:${v.id}:danca` }]];
+  if (canReady(v)) rows.unshift(READY_BUTTON(v));
   if (canLong(v)) rows.push([{ text: "🔥 Vídeo longo +18 (canal VIP e pacotes)", callback_data: `vd:${v.id}:longo` }]);
   rows.push([{ text: "✖ Cancelar", callback_data: `vx:${v.id}` }]);
   return { inline_keyboard: rows };
@@ -131,6 +135,11 @@ function kindButtons(v: VideoOrder) {
 
 function summaryButtons(v: VideoOrder, names: string[]) {
   const rows: { text: string; callback_data: string }[][] = [];
+  if (v.kind === "pronto") {
+    rows.push([{ text: "✅ Agendar (sem crédito)", callback_data: `vg:${v.id}` }]);
+    rows.push([{ text: "✖ Cancelar", callback_data: `vx:${v.id}` }]);
+    return { inline_keyboard: rows };
+  }
   if (v.kind === "danca") {
     rows.push([
       { text: `${isSwap(v) ? "✅" : "▫️"} 🔄 Trocar pessoa`, callback_data: `vw:${v.id}:t` },
@@ -192,7 +201,18 @@ function summaryText(v: VideoOrder): string {
   const source = v.link ? `🔗 ${v.link}` : `🎞️ Vídeo de ${v.duration !== undefined ? `${Math.round(v.duration)} s` : "duração desconhecida"}`;
   const rating = ratingLine(v);
   const lines =
-    v.kind === "longo"
+    v.kind === "pronto"
+      ? [
+          "📤 Vídeo pronto → Reels + TikTok (sem gerar nada)",
+          source,
+          "🎞️ Vai do jeito que você mandou, só ajustado para 1080x1920 com o som do vídeo",
+          "🕒 No próximo horário vazio dos Reels",
+          "💳 0 crédito",
+          "",
+          `💬 ${v.caption.slice(0, 1500) || "(sem legenda: entra uma automática do dia)"}`,
+          `#️⃣ ${DANCE_TAGS.join(" ")}`,
+        ]
+      : v.kind === "longo"
       ? [
           `🔥 Vídeo longo +18 → ${ADULT_DESTS.filter((d) => v.adult.includes(d.key)).map((d) => d.label).join(" + ") || "nenhum marcado"}`,
           source,
@@ -238,7 +258,8 @@ async function workerOnline(): Promise<boolean> {
   return !!seen && Date.now() - Date.parse(seen) < WORKER_FRESH_MS;
 }
 
-const cancelButton = (v: VideoOrder) => ({ inline_keyboard: [[{ text: "✖ Cancelar", callback_data: `vx:${v.id}` }]] });
+// 07/12: o "Só agendar" aparece ja (video pronto nao precisa da nota)
+const cancelButton = (v: VideoOrder) => ({ inline_keyboard: [...(canReady(v) ? [READY_BUTTON(v)] : []), [{ text: "✖ Cancelar", callback_data: `vx:${v.id}` }]] });
 const WAITING = "⏳ Processando a nota do vídeo (de 0 a 100) no robô do PC… Quando ela chegar, aparecem aqui as opções.";
 const OFFLINE = "🔎 O robô do PC está desligado: a nota chega aqui quando ele ligar (dá para escolher já).";
 
@@ -340,9 +361,11 @@ export async function videoCallback(token: string, chatId: string, kind: string,
     return;
   }
   if (kind === "vd") {
-    if (value !== "danca" && value !== "longo") return;
+    if (value !== "danca" && value !== "longo" && value !== "pronto") return;
     if (value === "longo" && !canLong(v)) return;
-    const next = { ...v, kind: value as Kind };
+    if (value === "pronto" && !canReady(v)) return;
+    // video pronto: nao precisa da nota (o robo nao avalia; a nota que chegar nao mostra botoes)
+    const next: VideoOrder = value === "pronto" ? { ...v, kind: "pronto", rating: undefined, waiting: false, optionsShown: true } : { ...v, kind: value as Kind };
     await save(next);
     await clearButtons();
     await say(summaryText(next), { ...replyTo, reply_markup: await buttonsFor(next) });
@@ -411,7 +434,17 @@ ${OUTFIT_TAG} ${v.id}`, {
       const outfit = v.outfitName ?? "";
       const outfitRef = v.outfitRef ? { outfit_ref: v.outfitRef } : {};
       const out =
-        v.kind === "longo"
+        v.kind === "pronto"
+          ? await queueDance({
+              ...(v.tgFile ? { tg_file: v.tgFile, tg_ext: v.ext } : { path: v.path }),
+              ready: true,
+              sound: "original",
+              slots: ["reels", "tiktok"],
+              caption: v.caption,
+              hashtags: DANCE_TAGS,
+              scheduled_at: "auto",
+            })
+          : v.kind === "longo"
           ? await queueLongVideo({
               ...(v.tgFile ? { tg_file: v.tgFile, tg_ext: v.ext } : { path: v.path }),
               duration: v.duration,
@@ -448,7 +481,7 @@ ${OUTFIT_TAG} ${v.id}`, {
       const when = items
         .map((i) => `${i.format === "Vídeo" ? "TikTok" : i.format}: ${new Date(i.scheduled_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`)
         .join(" · ");
-      await say(`✅ Na fila do robô (${v.kind === "longo" ? "vídeo longo +18" : "dancinha"}) · ${when}.\nO vídeo chega aqui para você aprovar — o robô do PC precisa estar aberto.`, replyTo);
+      await say(`✅ Na fila do robô (${v.kind === "pronto" ? "vídeo pronto, sem crédito" : v.kind === "longo" ? "vídeo longo +18" : "dancinha"}) · ${when}.\nO vídeo chega aqui para você aprovar — o robô do PC precisa estar aberto.`, replyTo);
     } finally {
       await storeDelete(`luna:tg-video-gerando:${id}`).catch(() => undefined);
     }

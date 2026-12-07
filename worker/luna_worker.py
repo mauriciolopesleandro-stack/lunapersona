@@ -1747,6 +1747,13 @@ def process_motion(studio: Studio, item: dict, naia: Naiaflow | None, test_video
     marker = mp4.with_name(mp4.stem + ".naia.json")
     ready = mp4.exists() and mp4.stat().st_size > 10000
     source = None
+    # 07/12: video pronto (feito por ele): so baixa, ajusta para 1080x1920 e agenda (sem Naiaflow, 0 credito)
+    if m.get("ready"):
+        if not ready:
+            if not m.get("file_url"):
+                raise RuntimeError("Video pronto sem arquivo para baixar.")
+            download_video(m["file_url"], mp4, 300)
+        ready = True
     if not ready and not marker.exists():
         if m.get("file_url") and not test_video:
             source = folder / f"referencia-{item['id'][:8]}{Path(m.get('file_name') or 'video.mp4').suffix}"
