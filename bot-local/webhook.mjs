@@ -39,6 +39,15 @@ await runAs(who, async () => {
   if (onlyShow) return;
   if (!base || !/^https:\/\//.test(base)) throw new Error("Passe o endereco https:// do servidor.");
   const url = base.replace(/\/+$/, "");
+  // --se-preciso: so troca se o bot ainda nao aponta para este endereco
+  // (o PC roda isto a cada 5 min; evita chamar o Telegram a toa)
+  if (args.includes("--se-preciso") && sales) {
+    const now = (await telegram(sales, "getWebhookInfo")).url || "";
+    if (now.startsWith(url)) {
+      console.log("ja aponta para este endereco; nada a fazer");
+      return;
+    }
+  }
   if (sales) {
     await registerSalesWebhook(sales, url);
     console.log(`vendas: agora -> ${url}`);
