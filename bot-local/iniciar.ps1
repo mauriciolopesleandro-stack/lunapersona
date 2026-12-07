@@ -44,3 +44,8 @@ if (-not $SemWebhook) {
   & node (Join-Path $PSScriptRoot "webhook.mjs") $public cleuza --se-preciso
 }
 Write-Host "Bot no ar: $public"
+
+# Fanvue: sobe os +18 novos do canal (so faz algo se estiver ligado: fanvue-publicar.mjs --ligar)
+if (Test-Path (Join-Path $root ".secrets\fanvue-token.json")) {
+  try { & node (Join-Path $PSScriptRoot "fanvue-publicar.mjs") 2>&1 | Out-File -Append -Encoding utf8 (Join-Path $logs "fanvue.log") } catch { Write-Host "fanvue: $_" }
+}
