@@ -314,11 +314,14 @@ export async function queueDance(body: Record<string, unknown>): Promise<{ statu
   if (!link === !file) throw new Problem(400, "Mande o link ou o vídeo da dancinha.");
   // 06/11: "trocar" = Trocar pessoa (a cena e a roupa vem do video; ate 12 s);
   // sem modo = Copiar dancinha (pedidos de antes e o estudio antigo)
-  const swap = body.mode === "trocar";
+  // 07/12: video pronto (feito por ele, ja com a Luna): nao gera nada, so agenda (0 credito)
+  const ready = body.ready === true;
+  if (ready && !tg && !file) throw new Problem(400, "Mande o arquivo do vídeo pronto.");
+  const swap = !ready && body.mode === "trocar";
   const seconds = Number(body.seconds ?? 5);
-  if (![5, 8, 10, ...(swap ? [12] : [])].includes(seconds)) throw new Problem(400, swap ? "O Trocar pessoa tem 5, 8, 10 ou 12 segundos." : "A dancinha tem 5, 8 ou 10 segundos.");
-  const outfit = !swap && typeof body.outfit === "string" ? body.outfit.trim().slice(0, 60) : "";
-  const outfitRef = swap ? "" : outfitRefOf(body);
+  if (!ready && ![5, 8, 10, ...(swap ? [12] : [])].includes(seconds)) throw new Problem(400, swap ? "O Trocar pessoa tem 5, 8, 10 ou 12 segundos." : "A dancinha tem 5, 8 ou 10 segundos.");
+  const outfit = !swap && !ready && typeof body.outfit === "string" ? body.outfit.trim().slice(0, 60) : "";
+  const outfitRef = swap || ready ? "" : outfitRefOf(body);
   // quem vira a Luna: ponto (fracao do quadro) da pessoa escolhida
   const pt = (body.point ?? null) as { x?: unknown; y?: unknown } | null;
   const point = swap && pt && [pt.x, pt.y].every((n) => typeof n === "number" && n > 0 && n < 1) ? { point: { x: Number(pt.x), y: Number(pt.y) } } : {};
@@ -339,9 +342,9 @@ export async function queueDance(body: Record<string, unknown>): Promise<{ statu
   // nota do video ja dada no pedido pelo Telegram (03/11): o robo nao avalia de novo
   const score = Number(body.rating);
   const rating = body.rating !== undefined && Number.isInteger(score) && score >= 0 && score <= 100 ? { rating: { score, at: new Date().toISOString() } } : {};
-  const motion = { ...(link ? { link } : (tg ?? { path: file })), seconds, ...(outfit ? { outfit } : {}), ...(outfitRef ? { outfit_ref: outfitRef } : {}), sound, ...rating, ...(swap ? { mode: "trocar" as const, ...point } : {}) };
+  const motion = { ...(link ? { link } : (tg ?? { path: file })), seconds, ...(outfit ? { outfit } : {}), ...(outfitRef ? { outfit_ref: outfitRef } : {}), sound, ...rating, ...(swap ? { mode: "trocar" as const, ...point } : {}), ...(ready ? { ready: true } : {}) };
   const plan = await dbInsert<PlanRow>("content_plans", {
-    title: `Dancinha do chat (${keys.map((k) => (k === "reels" ? "Reels" : "TikTok")).join(" + ")}${outfit ? `, roupa ${outfit}` : outfitRef ? ", roupa da foto" : ""})`,
+    title: `${ready ? "Vídeo pronto" : "Dancinha"} do chat (${keys.map((k) => (k === "reels" ? "Reels" : "TikTok")).join(" + ")}${outfit ? `, roupa ${outfit}` : outfitRef ? ", roupa da foto" : ""})`,
     request: { source: "chat-dance", slots: keys, motion },
     status: "aprovado",
     approved_at: new Date().toISOString(),
@@ -357,7 +360,7 @@ export async function queueDance(body: Record<string, unknown>): Promise<{ statu
         format: key === "reels" ? "Reels" : "Vídeo",
         kind: "video",
         adult: false,
-        prompt: `Dancinha (Copiar movimento${outfit ? `, roupa ${outfit}` : ""})`,
+        prompt: ready ? "Vídeo pronto (sem gerar)" : `Dancinha (Copiar movimento${outfit ? `, roupa ${outfit}` : ""})`,
         caption,
         hashtags,
         status: "na_fila",
@@ -367,7 +370,7 @@ export async function queueDance(body: Record<string, unknown>): Promise<{ statu
   }
   await audit("dancinha", "content_plan_items", items[0].id, { destino: keys.join(","), fonte: link ? "link" : "video", segundos: seconds });
   // Copiar movimento: 1 credito por segundo + 1 do clone
-  return { status: 200, body: { item: items[0], items, estimate: { images: 0, videos: 1, credits: seconds + 1 } } };
+  return { status: 200, body: { item: items[0], items, estimate: { images: 0, videos: 1, credits: ready ? 0 : seconds + 1 } } };
 }
 
 // Foto avulsa (chat do estudio e pedido pelo Telegram): um ou mais destinos;

@@ -242,6 +242,8 @@ interface Motion {
   // 06/11: Trocar pessoa (sem = Copiar dancinha) e o ponto de quem vira a Luna
   mode?: "trocar";
   point?: { x: number; y: number };
+  // 07/12: video pronto (feito por ele): o robo so baixa, ajusta para 1080x1920 e agenda, sem Naiaflow
+  ready?: boolean;
 }
 // link de download do video mandado no bot de aprovacao (vale 1 h; o robo baixa na hora)
 async function telegramFileUrl(fileId: string): Promise<string> {
@@ -490,6 +492,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
               ...(motion.rating ? { rated: motion.rating.score } : {}),
               ...(motion.mode ? { mode: motion.mode } : {}),
               ...(motion.point ? { point: motion.point } : {}),
+              ...(motion.ready ? { ready: true } : {}),
             },
           },
         });
