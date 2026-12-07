@@ -134,6 +134,8 @@ REFERENCE_POSE = ("Copie da IMG1 exatamente a pose (de frente, de costas ou de l
                   " a direção do olhar, o ângulo e a altura da câmera e o enquadramento. Se o texto abaixo descrever"
                   " outra pose ou outro ângulo, vale a IMG1.\n\n")
 QUEUE_POLL_S = 60
+IDLE_MAX_S = int(os.environ.get("LUNA_IDLE_MAX_S", "180"))  # fila vazia faz tempo: 3 min entre olhadas
+SIDE_EVERY_S = int(os.environ.get("LUNA_SIDE_EVERY_S", "180"))  # previas a borrar + notas de referencia
 JPEG_MAX_BYTES = 4 * 1024 * 1024  # limite do TikTok para foto
 REELS_SECONDS = 7
 REELS_FPS = 30
@@ -2339,6 +2341,11 @@ def main() -> None:
             log("Naiaflow pronta.")
             sync_outfits(studio, naia)
         last_sync = time.time()
+        # 07/12: a Vercel (Hobby) pausou a conta por passar de 4 h de CPU no mes; o robo
+        # parado era quem mais chamava (3 chamadas/min por persona). Agora: previas e notas
+        # de referencia a cada SIDE_EVERY_S, e a fila vazia espera mais (ate IDLE_MAX_S).
+        last_side: dict[str, float] = {}
+        idle_since = time.time()
         while True:
             if naia:
                 naia._hide()  # janela nova do Chrome (ou reaberta): fora da barra de tarefas
@@ -2362,8 +2369,10 @@ def main() -> None:
                 use_persona(p, personas)
                 studio = studios[p["id"]]
                 try:
-                    blur_previews(studio)
-                    rate_orders(studio, args.video_teste)
+                    if time.time() - last_side.get(p["id"], 0) >= SIDE_EVERY_S:
+                        blur_previews(studio)
+                        rate_orders(studio, args.video_teste)
+                        last_side[p["id"]] = time.time()
                     item = studio.call("next")["item"]
                 except Exception as e:  # noqa: BLE001
                     log(f"Não consegui pegar o próximo pedido{'' if p['id'] == 'luna' else ' da ' + p['name']}: {e}")
@@ -2387,8 +2396,10 @@ def main() -> None:
                     use_persona(personas[0], personas)
                     sync_outfits(studios[personas[0]["id"]], naia)
                     last_sync = time.time()
-                time.sleep(QUEUE_POLL_S)
+                # fila vazia ha mais de 10 min: espera IDLE_MAX_S em vez de 1 min
+                time.sleep(IDLE_MAX_S if time.time() - idle_since > 600 else QUEUE_POLL_S)
                 continue
+            idle_since = time.time()
             try:
                 if item.get("motion"):
                     process_motion(studio, item, naia, args.video_teste)
