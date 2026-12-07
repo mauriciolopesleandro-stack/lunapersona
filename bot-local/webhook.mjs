@@ -1,6 +1,7 @@
 // Aponta os bots do Telegram de uma persona para um endereco (PC, Oracle ou Vercel).
 //   node bot-local/webhook.mjs <endereco> [persona] [--ver]
 //   --ver   so mostra para onde cada bot aponta hoje (nao muda nada)
+//   --aprovacao  tambem aponta o bot de aprovacao (padrao: so o de vendas)
 // Ex.: node bot-local/webhook.mjs https://leandrolopes.tail5ce6a0.ts.net cleuza
 //      node bot-local/webhook.mjs https://luna-ai-studio-frontend.vercel.app cleuza  (volta p/ Vercel)
 import fs from "node:fs";
@@ -52,7 +53,9 @@ await runAs(who, async () => {
     await registerSalesWebhook(sales, url);
     console.log(`vendas: agora -> ${url}`);
   }
-  if (review) {
+  // 07/12: o bot de aprovacao fica na Vercel (so ela abre a conexao do Instagram);
+  // o PC so cuida dele com --aprovacao
+  if (review && args.includes("--aprovacao")) {
     await registerWebhook(review, url);
     console.log(`aprovacao: agora -> ${url}`);
   }
