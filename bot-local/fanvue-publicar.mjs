@@ -120,10 +120,14 @@ if (args.includes("--ligar")) {
   const uuids = [];
   for (const f of media) uuids.push(await upload(f));
   const audience = args.includes("--gratis") ? "followers-and-subscribers" : "subscribers";
-  const post = await fv("/posts", { method: "POST", body: JSON.stringify({ text, mediaUuids: uuids, audience }) });
+  const body = { text, mediaUuids: uuids, audience };
+  // --agendar 2026-12-08T15:00:00Z  |  --preco 7  (PPV em dolares; o Fanvue pede centavos, minimo 300)
+  if (args.includes("--agendar")) body.publishAt = new Date(args[args.indexOf("--agendar") + 1]).toISOString();
+  if (args.includes("--preco")) body.price = Math.round(Number(args[args.indexOf("--preco") + 1]) * 100);
+  const post = await fv("/posts", { method: "POST", body: JSON.stringify(body) });
   state.feitos[key] = post.uuid || post.id || "ok";
   saveState(state);
-  log(`Fanvue: ${path.basename(dir)} subiu (${uuids.length} foto(s), ${audience})`);
+  log(`Fanvue: ${path.basename(dir)} ok (${uuids.length} foto(s), ${audience}${body.price ? `, PPV US$ ${body.price / 100}` : ""}${body.publishAt ? `, agendado ${body.publishAt}` : ""})`);
 } else if (args.includes("--post")) {
   const id = args[args.indexOf("--post") + 1];
   const [p] = await posts(`id=eq.${id}`);
