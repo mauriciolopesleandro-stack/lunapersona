@@ -18,8 +18,9 @@ export interface PostFlags {
 
 // +18 (Telegram): onde o conteudo entra no horario. channel = posta no canal VIP;
 // packs = guarda no conteudo do pacote (Ensaio, Album VIP) do bot de vendas.
-export type SalesPack = "ensaio" | "album-vip";
-export const SALES_PACKS: Record<SalesPack, string> = { ensaio: "Pacote Ensaio", "album-vip": "Pacote Álbum VIP" };
+// 07/12: bonus-vip = Bonus surpresa (pacote escondido do order bump do VIP)
+export type SalesPack = "ensaio" | "album-vip" | "bonus-vip";
+export const SALES_PACKS: Record<SalesPack, string> = { ensaio: "Pacote Ensaio", "album-vip": "Pacote Álbum VIP", "bonus-vip": "🎁 Bônus surpresa" };
 export interface AdultDest {
   channel: boolean;
   packs: SalesPack[];

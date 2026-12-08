@@ -4,7 +4,7 @@ import { CUT_SECONDS, longCut } from "../../api/_outfits";
 import { putSignedUpload } from "./cloud";
 import { videoSeconds } from "./dance";
 import { OUTFIT_VIDEO, OutfitPicker, outfitFields, outfitLabel, outfitReady, type OutfitChoice } from "./outfitPicker";
-import { ADULT_DESTS } from "./quickPhoto";
+import { ADULT_DEFAULT, ADULT_DESTS } from "./quickPhoto";
 
 // Video longo +18 (pedido de 31/10): no Chat +18, o video mandado (📎) vira a
 // Luna no video inteiro. O robo do PC corta em trechos de 5 s (onde a luna se
@@ -30,7 +30,7 @@ export function LongVideoCard({ file }: { file?: File }) {
   const [open, setOpen] = useState(false);
   const [seconds, setSeconds] = useState<number | null>(null);
   const [outfit, setOutfit] = useState<OutfitChoice>(OUTFIT_VIDEO);
-  const [adult, setAdult] = useState<string[]>(ADULT_DESTS.map((d) => d.key));
+  const [adult, setAdult] = useState<string[]>(ADULT_DEFAULT);
   const [caption, setCaption] = useState("");
   // pedaco do video: tamanho (0 = completo) e o segundo em que comeca
   const [piece, setPiece] = useState(0);
