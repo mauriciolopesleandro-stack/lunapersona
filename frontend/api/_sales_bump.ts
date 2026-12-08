@@ -25,6 +25,8 @@ const BUMP_TTL_S = 3 * 86400;
 // videos que nao estao em nenhum pacote; o preco dele e o valor do extra.
 export const BONUS_SLUG = "bonus-vip";
 export const BONUS_STARS = 105;
+// 07/12: video de biquini que vai junto da oferta do Bonus (deixa curioso); file_id do bot de vendas
+export const BONUS_TEASER_KEY = "luna:bonus-teaser";
 const BUMP = (fanId: string, productId: string) => `luna:bump:${fanId}:${productId}`;
 
 export interface BumpConfig {
@@ -125,12 +127,25 @@ Tudo isso por só + ${price(plus)} 👇`;
     yes = `🔥 Quero! ${mine} + ${other} — ${price(sold.price_cents + BUMP_CENTS)}`;
     no = `Só o ${mine} — ${price(sold.price_cents)}`;
   }
-  await telegram(token, "sendMessage", {
-    chat_id: chatId,
-    text,
-    reply_markup: { inline_keyboard: [[{ text: yes.slice(0, 64), callback_data: `bump:${sold.id}:y` }], [{ text: no.slice(0, 64), callback_data: `bump:${sold.id}:n` }]] },
-  });
+  const reply_markup = { inline_keyboard: [[{ text: yes.slice(0, 64), callback_data: `bump:${sold.id}:y` }], [{ text: no.slice(0, 64), callback_data: `bump:${sold.id}:n` }]] };
+  const teaser = sold.kind === "vip" ? await bonusTeaser() : null;
+  if (teaser) {
+    const sent = await telegram(token, teaser.kind === "video" ? "sendVideo" : "sendPhoto", { chat_id: chatId, [teaser.kind]: teaser.file_id, caption: text, protect_content: true, reply_markup })
+      .then(() => true)
+      .catch(() => false);
+    if (sent) return true;
+  }
+  await telegram(token, "sendMessage", { chat_id: chatId, text, reply_markup });
   return true;
+}
+
+async function bonusTeaser(): Promise<{ file_id: string; kind: "video" | "photo" } | null> {
+  try {
+    const t = JSON.parse((await storeGet(BONUS_TEASER_KEY)) ?? "null");
+    return t && typeof t.file_id === "string" && (t.kind === "video" || t.kind === "photo") ? t : null;
+  } catch {
+    return null;
+  }
 }
 
 // Disse sim: o pacote escolhido com o valor somado (Pix e estrelas) e a marca
