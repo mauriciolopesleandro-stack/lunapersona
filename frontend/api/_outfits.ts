@@ -47,11 +47,29 @@ const DANCE_CALL = [
   "Quer ver o que não posso postar aqui? Comenta QUERO 🤫 🌎 Want to see what I can't post here? Comment QUERO 🤫",
   "Comenta QUERO e eu te mando o resto 😈 🌎 Comment QUERO and I'll send you the rest 😈",
 ];
-export function danceCaption(at: string | number | Date, seed = ""): string {
+// 08/12 (analise da Meta AI do @joobcoroa): os Reels com "Comenta QUERO" foram os
+// piores da semana (05-07/12) e os com "Nota de 0 a 10?" passaram de 100 mil views.
+// Cleuza: pergunta simples em PT + EN; chamada para o link da bio so 3x por semana
+// (terca, quinta e sabado). Teste de 09 a 15/12; a Luna segue com DANCE_CALL.
+const CLEUZA_ASK = [
+  "Nota de 0 a 10, meu amor? 😏 🌎 Rate me 0 to 10, baby? 😏",
+  "Quem aguenta uma coroa dessa? 🔥 🌎 Who can handle a woman like me? 🔥",
+  "De 0 a 10, quanto essa coroa merece? 💃 🌎 0 to 10, how much do I deserve? 💃",
+];
+const CLEUZA_BIO = [
+  "O resto tá no link da bio 👆 🌎 The rest is in my bio link 👆",
+  "Meu cantinho secreto tá na bio, meu amor 🤫 🌎 My secret spot is in my bio 🤫",
+  "Quer ver o que não cabe aqui? Link na bio 🔒 🌎 Want to see more? Link in bio 🔒",
+];
+export function danceCaption(at: string | number | Date, seed = "", persona = "luna"): string {
   const when = new Date(at);
   const day = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", weekday: "short" }).format(when);
   const index = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(day);
   const pick = [...seed].reduce((sum, c) => sum + c.charCodeAt(0), Math.floor(when.getTime() / 86_400_000));
+  if (persona === "cleuza") {
+    const ask = CLEUZA_ASK[pick % CLEUZA_ASK.length];
+    return [2, 4, 6].includes(index) ? `${ask}\n${CLEUZA_BIO[pick % CLEUZA_BIO.length]}` : ask;
+  }
   return `${DANCE_DAY[Math.max(0, index)]} ${DANCE_CALL[pick % DANCE_CALL.length]}`;
 }
 

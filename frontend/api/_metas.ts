@@ -1,4 +1,5 @@
 import { dbSelect } from "./_supabase.js";
+import { personaId } from "./_persona.js";
 
 // Metas do dia (pedido do administrador, 30/10): todo dia 3 Feed, 3 Stories e
 // 1 Reels no Instagram; desde 01/11 tambem 1 post no Canal VIP +18 (Telegram). O painel mostra quanto de cada dia ja esta garantido
@@ -17,6 +18,24 @@ const TZ = "America/Sao_Paulo";
 const OFFSET = "-03:00"; // Brasilia (sem horario de verao)
 const DAY = 86400_000;
 
+// 08/12 (analise da Meta AI do @joobcoroa, teste de 09 a 15/12): na Cleuza os 5
+// melhores Reels sairam as 13h -> Reels 13:00 de segunda a sexta e 14:30 no fim de
+// semana; carrossel do Feed so 2x por semana (quinta e domingo) as 07:00.
+// A Luna continua com GOALS/GOAL_TIMES de sempre.
+const weekday = (day: string) => new Date(`${day}T12:00:00${OFFSET}`).getUTCDay(); // 0 = domingo
+const CLEUZA_FEED_DAYS = [0, 4];
+export function goalsFor(day: string): Record<Goal, number> {
+  if (personaId() !== "cleuza") return GOALS;
+  return { ...GOALS, Feed: CLEUZA_FEED_DAYS.includes(weekday(day)) ? 1 : 0 };
+}
+export function timesFor(goal: Goal, day: string): string[] {
+  if (personaId() !== "cleuza") return GOAL_TIMES[goal];
+  const weekend = [0, 6].includes(weekday(day));
+  if (goal === "Reels") return [weekend ? "14:30" : "13:00"];
+  if (goal === "Feed") return ["07:00"];
+  return GOAL_TIMES[goal];
+}
+
 // 03/11: so conta como feito o que o administrador aprovou (agendado ou ja
 // publicado); o que espera a aprovacao dele ou o robo fica em "waiting" (ocupa o
 // horario, mas o dia nao fica completo).
@@ -27,6 +46,7 @@ export interface DayCoverage {
   times: Record<Goal, string[]>; // horarios ja ocupados (HH:MM), aprovados ou esperando
   slots: Record<Goal, { time: string; n: number; ok: boolean }[]>; // cada horario: quantos (Stories por foto) e se ja foi aprovado
   missing: Record<Goal, number>; // sem nada, nem esperando
+  goal: Record<Goal, number>; // meta do dia (Cleuza: Feed so em alguns dias)
   complete: boolean;
 }
 
@@ -106,14 +126,15 @@ export async function coverage(days = 14, start = todayInBrazil()): Promise<DayC
     const isToday = day === todayInBrazil();
     const nowMs = Date.now();
     const open = (g: Goal) =>
-      isToday ? GOAL_TIMES[g].filter((t) => Date.parse(`${day}T${t}:00${OFFSET}`) > nowMs && !times[g].includes(t)).length : Infinity;
+      isToday ? timesFor(g, day).filter((t) => Date.parse(`${day}T${t}:00${OFFSET}`) > nowMs && !times[g].includes(t)).length : Infinity;
+    const goal = goalsFor(day);
     const missing = Object.fromEntries(
-      (Object.keys(GOALS) as Goal[]).map((g) => [g, Math.min(Math.max(0, GOALS[g] - counts[g] - waiting[g]), open(g))])
+      (Object.keys(GOALS) as Goal[]).map((g) => [g, Math.min(Math.max(0, goal[g] - counts[g] - waiting[g]), open(g))])
     ) as Record<Goal, number>;
     // completo so com a meta aprovada: o que espera aprovacao ainda pode nao sair
     // (hoje, horario que ja passou sem nada nao conta como falta)
-    const complete = (Object.keys(GOALS) as Goal[]).every((g) => counts[g] >= GOALS[g] || (missing[g] === 0 && waiting[g] === 0));
-    out.push({ day, counts, waiting, times, slots, missing, complete });
+    const complete = (Object.keys(GOALS) as Goal[]).every((g) => counts[g] >= goal[g] || (missing[g] === 0 && waiting[g] === 0));
+    out.push({ day, counts, waiting, times, slots, missing, goal, complete });
   }
   return out;
 }
@@ -128,8 +149,8 @@ export async function nextSlot(goal: Goal, taken: string[] = []): Promise<string
     const days = await coverage(30, addDays(todayInBrazil(), page * 30));
     for (const d of days) {
       const reserved = taken.filter((t) => t.startsWith(d.day)).length * (goal === "Stories" ? STORIES_PER_REQUEST : 1);
-      if (d.counts[goal] + d.waiting[goal] + reserved >= GOALS[goal]) continue;
-      for (const time of GOAL_TIMES[goal]) {
+      if (d.counts[goal] + d.waiting[goal] + reserved >= d.goal[goal]) continue;
+      for (const time of timesFor(goal, d.day)) {
         const iso = new Date(`${d.day}T${time}:00${OFFSET}`).toISOString();
         if (Date.parse(iso) < now || d.times[goal].includes(time) || taken.includes(`${d.day} ${time}`)) continue;
         taken.push(`${d.day} ${time}`);
@@ -166,8 +187,9 @@ export async function agendaText(week = 0): Promise<string> {
     lines.push("", `${d.complete ? "✅" : onlyWaiting ? "⏳" : "🕳️"} ${WEEKDAY(d.day)}${d.complete ? " — completo" : onlyWaiting ? " — falta aprovar" : ""}`);
     for (const g of Object.keys(GOALS) as Goal[]) {
       const times = slotText(d, g);
+      if (d.goal[g] === 0 && !times) continue; // Cleuza: dia sem carrossel
       lines.push(
-        `   ${ICON[g]} ${GOAL_LABEL[g]} ${d.counts[g]}/${GOALS[g]}${times ? ` (${times})` : ""}${d.waiting[g] > 0 ? ` — ⏳ ${d.waiting[g]} para aprovar` : ""}${d.missing[g] > 0 ? ` — falta ${d.missing[g]}` : ""}`
+        `   ${ICON[g]} ${GOAL_LABEL[g]} ${d.counts[g]}${d.goal[g] || !d.counts[g] ? `/${d.goal[g]}` : ""}${times ? ` (${times})` : ""}${d.waiting[g] > 0 ? ` — ⏳ ${d.waiting[g]} para aprovar` : ""}${d.missing[g] > 0 ? ` — falta ${d.missing[g]}` : ""}`
       );
     }
   }

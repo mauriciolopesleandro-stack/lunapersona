@@ -14,6 +14,7 @@ interface Day {
   waiting?: Record<Goal, number>; // esperando aprovacao ou o robo
   slots?: Record<Goal, { time: string; n: number; ok: boolean }[]>;
   missing: Record<Goal, number>;
+  goal?: Record<Goal, number>;
   complete: boolean;
 }
 
@@ -70,9 +71,9 @@ export function MetasPanel({ days = 14, compact = false }: { days?: number; comp
         {list.map((d, i) => (
           <li key={d.day} className={d.complete ? "ok" : i === next ? "next" : ""}>
             <b>{label(d.day, i)}</b>
-            {(Object.keys(GOALS) as Goal[]).map((g) => (
-              <span key={g} className={d.counts[g] >= GOALS[g] ? "chip ok" : (d.waiting?.[g] ?? 0) > 0 ? "chip wait" : "chip"}>
-                {LABEL[g]} {Math.min(d.counts[g] ?? 0, GOALS[g])}/{GOALS[g]}
+            {(Object.keys(GOALS) as Goal[]).filter((g) => (d.goal?.[g] ?? GOALS[g]) > 0 || (d.counts[g] ?? 0) > 0).map((g) => (
+              <span key={g} className={d.counts[g] >= (d.goal?.[g] ?? GOALS[g]) ? "chip ok" : (d.waiting?.[g] ?? 0) > 0 ? "chip wait" : "chip"}>
+                {LABEL[g]} {Math.min(d.counts[g] ?? 0, Math.max(d.goal?.[g] ?? GOALS[g], d.goal?.[g] === 0 ? (d.counts[g] ?? 0) : 0))}{d.goal?.[g] === 0 ? "" : `/${d.goal?.[g] ?? GOALS[g]}`}
                 {slotText(d, g) && <small> {slotText(d, g)}</small>}
               </span>
             ))}

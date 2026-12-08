@@ -3,7 +3,7 @@ import { flagProblem, normalizeFlags } from "./_flags.js";
 import { coverage, nextSlot } from "./_metas.js";
 import { isAuthenticated } from "./_auth.js";
 import { AiError, adultNote, askAi, personaPrompt, styleGuide, type Mode } from "./_assistant.js";
-import { personaText } from "./_persona.js";
+import { personaId, personaText } from "./_persona.js";
 import { audit, dbDelete, dbInsert, dbInsertIgnoringDuplicates, dbSelect, dbUpdate, dbUpdateWhere, storageUploadUrl, supabaseConfigured } from "./_supabase.js";
 import { UPLOAD_BUCKET } from "./_posts.js";
 import { creditsFor } from "./_photo_blocks.js";
@@ -335,7 +335,7 @@ export async function queueDance(body: Record<string, unknown>): Promise<{ statu
   const taken: string[] = [];
   const first = auto && keys[0] === "reels" ? await nextSlot("Reels", taken) : new Date(when).toISOString();
   // sem legenda: a automatica do dia da publicacao (02/11: Reels saiam so com as hashtags)
-  const caption = (typeof body.caption === "string" ? body.caption.trim().slice(0, 2200) : "") || danceCaption(first, link || file);
+  const caption = (typeof body.caption === "string" ? body.caption.trim().slice(0, 2200) : "") || danceCaption(first, link || file, personaId());
   const hashtags = cleanTags(body.hashtags);
   // som: o original da dancinha (padrao; na aprovacao do Telegram da para trocar pela musica do Instagram) ou sem som
   const sound = body.sound === "sem" ? "sem" : "original";
