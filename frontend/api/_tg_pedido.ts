@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { AiError, askAi, referenceSystem } from "./_assistant.js";
 import {
+  ADULT_DEFAULT,
   ADULT_DESTS,
   ADULT_PHOTOS,
   blockTemplate,
@@ -254,7 +255,7 @@ export async function pedidoPhoto(token: string, msg: TgPhotoMessage, say: Say):
     if (album) await storeSetIfAbsent(albumKey(album, 1), JSON.stringify({ mid: msg.message_id, ref, note } satisfies AlbumPhoto), 24 * 3600);
     const { analyzeImages } = await import("./_assistant_refs.js");
     const reading = await analyzeImages([`data:image/jpeg;base64,${(await readableBytes(token, msg, photo, bytes)).toString("base64")}`], "photo");
-    const p: Pedido = { id: randomUUID().slice(0, 8), ref, ...(album ? { album } : {}), reading, note, adult: ADULT_DESTS.map((d) => d.key), at: Date.now() };
+    const p: Pedido = { id: randomUUID().slice(0, 8), ref, ...(album ? { album } : {}), reading, note, adult: [...ADULT_DEFAULT], at: Date.now() };
     await save(p);
     await say(`📷 Li a foto${splitRefBotNote(p.note).hint ? " (a legenda do Reference Bot vai só como dica)" : p.note ? " e o seu recado" : ""}. Para onde vai?`, { ...replyTo, reply_markup: destButtons(p.id) });
   } catch (e) {

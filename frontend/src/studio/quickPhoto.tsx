@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { personaStorageKey } from "./persona";
 import { putSignedUpload } from "./cloud";
-import { ADULT_DESTS, ADULT_PHOTOS, creditsFor, parsePhotoBlocks, type PhotoBlock, type Slot } from "../../api/_photo_blocks";
+import { ADULT_DEFAULT, ADULT_DESTS, ADULT_PHOTOS, creditsFor, parsePhotoBlocks, type PhotoBlock, type Slot } from "../../api/_photo_blocks";
 
-export { ADULT_DESTS, parsePhotoBlocks, type PhotoBlock };
+export { ADULT_DEFAULT, ADULT_DESTS, parsePhotoBlocks, type PhotoBlock };
 
 // "Gerar esta foto" na Conversa do Assistente: a IA termina a resposta com
 // linhas PROMPT / LEGENDA / HASHTAGS / DESTINO (ver CHAT_NOTE em
@@ -87,7 +87,7 @@ export function QuickPhoto({ block, reference }: { block: PhotoBlock; reference?
   const [auto, setAuto] = useState(true);
   const [placed, setPlaced] = useState<string[]>([]);
   // +18: canal VIP e os dois pacotes do bot de vendas, todos marcados (pedido de 30/10)
-  const [adult, setAdult] = useState<string[]>(ADULT_DESTS.map((d) => d.key));
+  const [adult, setAdult] = useState<string[]>(ADULT_DEFAULT);
   // +18: quantas fotos da mesma cena vao no post (3 = um Criar)
   const adultPhotos = ADULT_PHOTOS[0]; // +18: um Criar = 3 fotos (11/11)
   const [prompt, setPrompt] = useState(block.prompt);

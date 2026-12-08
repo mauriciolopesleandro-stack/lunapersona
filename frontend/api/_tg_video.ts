@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { CUT_SECONDS, DANCE_LINK, longCut, longPieces } from "./_outfits.js";
 import { outfitList } from "./_outfit_list.js";
-import { ADULT_DESTS, splitRefBotNote } from "./_photo_blocks.js";
+import { ADULT_DEFAULT, ADULT_DESTS, splitRefBotNote } from "./_photo_blocks.js";
 import { UPLOAD_BUCKET } from "./_posts.js";
 import { storeConfigured, storeDelete, storeGet, storeSet, storeSetIfAbsent } from "./_store.js";
 import { storageRemove } from "./_supabase.js";
@@ -280,7 +280,7 @@ async function askOrder(v: VideoOrder, head: string, replyTo: Record<string, unk
 }
 
 function newOrder(fields: Partial<VideoOrder>): VideoOrder {
-  return { id: randomUUID().slice(0, 8), caption: "", seconds: 5, sound: "original", adult: ADULT_DESTS.map((d) => d.key), at: Date.now(), ...fields };
+  return { id: randomUUID().slice(0, 8), caption: "", seconds: 5, sound: "original", adult: [...ADULT_DEFAULT], at: Date.now(), ...fields };
 }
 
 const EXT: Record<string, string> = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm" };

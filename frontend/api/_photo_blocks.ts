@@ -156,11 +156,15 @@ export const creditsFor = (photos: number) => Math.max(1, Math.ceil(photos / 3))
 export const ADULT_PHOTOS = [3, 6, 9];
 
 // destinos do +18: o post no canal VIP e o conteudo dos pacotes do bot de vendas
-export const ADULT_DESTS = [
+export const ADULT_DESTS: { key: string; label: string; off?: boolean }[] = [
   { key: "canal", label: "Canal VIP" },
   { key: "ensaio", label: "Pacote Ensaio" },
   { key: "album-vip", label: "Pacote Álbum VIP" },
+  // 07/12: Bonus surpresa do VIP; desmarcado por padrao (so quando ele escolhe)
+  { key: "bonus-vip", label: "🎁 Bônus", off: true },
 ];
+// destinos marcados quando o pedido comeca
+export const ADULT_DEFAULT = ADULT_DESTS.filter((d) => !d.off).map((d) => d.key);
 
 // foto de referencia: a foto sai IGUAL. 07/11 (Naia): prompt curto, so o que a
 // IMG1 (com o rosto borrado) nao garante; texto longo tira forca do clone
