@@ -20,6 +20,11 @@ export const BUMP_CENTS = 490;
 export const BUMP_STARS = 75;
 const UPSELL_S = 10 * 60;
 const BUMP_TTL_S = 3 * 86400;
+// 07/12: no VIP (que ja leva todos os pacotes) o extra e o "Bonus surpresa": um
+// pacote escondido (slug bonus-vip, desligado no menu e fora do VIP) com fotos e
+// videos que nao estao em nenhum pacote; o preco dele e o valor do extra.
+export const BONUS_SLUG = "bonus-vip";
+export const BONUS_STARS = 105;
 const BUMP = (fanId: string, productId: string) => `luna:bump:${fanId}:${productId}`;
 
 export interface BumpConfig {
@@ -45,6 +50,13 @@ export async function saveBumpConfig(raw: Record<string, unknown>): Promise<Bump
 
 // o "par" do pacote: Ensaio <-> Album (avulsos e ativos)
 async function partnerOf(product: Pick<ProductRow, "id" | "kind">): Promise<ProductRow | null> {
+  if (product.kind === "vip") {
+    const [bonus] = await dbSelect<ProductRow>("sales_products", `select=*&slug=eq.${BONUS_SLUG}&limit=1`).catch(() => [] as ProductRow[]);
+    if (!bonus) return null;
+    // sem fotos no bonus: nao oferece
+    const media = await dbSelect<{ media_id: string }>("sales_product_media", `select=media_id&product_id=eq.${bonus.id}&limit=1`).catch(() => []);
+    return media.length ? bonus : null;
+  }
   const want = product.kind === "ensaio" ? "album" : product.kind === "album" ? "ensaio" : null;
   if (!want) return null;
   const [p] = await dbSelect<ProductRow>("sales_products", `select=*&kind=eq.${want}&active=eq.true&billing=eq.avulso&order=position.asc&limit=1`).catch(() => [] as ProductRow[]);
@@ -52,11 +64,16 @@ async function partnerOf(product: Pick<ProductRow, "id" | "kind">): Promise<Prod
 }
 
 async function title(product: ProductRow, en: boolean): Promise<string> {
+  if (product.slug === BONUS_SLUG) return en ? "Surprise Bonus" : product.title;
   if (!en) return product.title;
   const { titleEn } = await import("./_sales_lang.js");
   const { ctaConfig } = await import("./_sales_cta.js");
   return titleEn(product, (await ctaConfig()).titlesEn);
 }
+
+// valor do extra: o preco do Bonus surpresa no VIP; nos outros, o fixo de R$ 4,90
+const extraCents = (sold: ProductRow, partner: ProductRow) => (sold.kind === "vip" ? partner.price_cents : BUMP_CENTS);
+const extraStars = (sold: ProductRow) => (sold.kind === "vip" ? BONUS_STARS : BUMP_STARS);
 
 async function starsOf(product: ProductRow): Promise<number | null> {
   const { starsConfig, starsPrice } = await import("./_sales_stars.js");
@@ -75,7 +92,29 @@ export async function askBump(token: string, fan: FanRow, sold: ProductRow, chat
   let yes: string;
   let no: string;
   let text: string;
-  if (foreign) {
+  const plus = extraCents(sold, partner);
+  const plusStars = extraStars(sold);
+  if (sold.kind === "vip") {
+    if (foreign) {
+      const stars = await starsOf(sold);
+      if (!stars) return false;
+      text = `🎉🎁 YOUR PURCHASE WON A PRIZE! 🏆
+
+Add my ${other}: photos and videos that are in NO pack and NOT in the channel, only for whoever takes them now 😏🔥
+
+All of it for just ⭐ ${plusStars} more 👇`;
+      yes = `✅ ADD — ⭐ ${stars + plusStars}`;
+      no = `❌ No thanks — ⭐ ${stars}`;
+    } else {
+      text = `🎉🎁 SUA COMPRA FOI PREMIADA! 🏆
+
+Leva junto o meu ${other}: fotos e vídeos que não estão em nenhum pacote nem no canal, só pra quem pegar agora 😏🔥
+
+Tudo isso por só + ${price(plus)} 👇`;
+      yes = `✅ ADICIONAR — ${price(sold.price_cents + plus)}`;
+      no = `❌ NÃO QUERO — ${price(sold.price_cents)}`;
+    }
+  } else if (foreign) {
     const stars = await starsOf(sold);
     if (!stars) return false;
     text = `Before you pay… want my ${other} too for just ⭐ ${BUMP_STARS} more? 🔥\nIt's the best deal I have today 😏`;
@@ -100,8 +139,8 @@ export async function bumpedProduct<T extends ProductRow>(fan: FanRow, sold: T):
   const partner = await partnerOf(sold);
   if (!partner) return sold;
   const stars = await starsOf(sold);
-  const cents = sold.price_cents + BUMP_CENTS;
-  const total = stars ? stars + BUMP_STARS : null;
+  const cents = sold.price_cents + extraCents(sold, partner);
+  const total = stars ? stars + extraStars(sold) : null;
   await storeSet(BUMP(fan.id, sold.id), JSON.stringify({ partner: partner.id, cents, stars: total, until: Date.now() + BUMP_TTL_S * 1000 }));
   return { ...sold, price_cents: cents, regular_cents: undefined, bump: true, ...(total ? { fixed_stars: total } : {}), title: `${sold.title} + ${partner.title}`.slice(0, 120) };
 }
