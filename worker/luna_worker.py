@@ -72,7 +72,11 @@ BUDGET_FILE = HERE / "creditos-aviso.txt"
 # 16/11: no Trocar pessoa o corpo vem da moca do video (a Cleuza saia magra). Para
 # estas personas a dancinha e sempre pelo Copiar dancinha (quem dança e o clone).
 BODY_FROM_CLONE = {"cleuza"}
-GENERATION_TIMEOUT_S = 10 * 60
+# 09/12: era 10 min. A Naiaflow terminou a foto do Stories depois dos 10 min, o robo
+# ja tinha desistido e o pedido seguinte (+18) pegou essas fotos atrasadas como dele
+# (e o Stories pegou as +18 na 2a tentativa). Com 18 min a foto atrasada ainda e do
+# pedido certo; a recusa ("Falha em Criar") continua sendo vista na hora pelo sininho.
+GENERATION_TIMEOUT_S = 18 * 60
 # com foto de referencia (IMG1) a Naiaflow puxava o rosto e o cabelo da mulher da
 # foto (31/10: saiu loira); a IMG1 serve so para pose, roupa e cenario
 REFERENCE_IDENTITY = (" IMG1 é só referência de pose, roupa, enquadramento e cenário: o rosto, o cabelo"
@@ -1024,7 +1028,7 @@ class Naiaflow:
                     return [x.rsplit("/", 1)[0] + "/public" for x in picked]
             seen = new
         raise RuntimeError(
-            "A Naiaflow nao terminou a foto em 10 minutos (se o sininho dela mostrar \"Falha em Criar\", "
+            "A Naiaflow nao terminou a foto em 18 minutos (se o sininho dela mostrar \"Falha em Criar\", "
             "ela recusou o pedido e devolveu o credito: mude a descricao)."
         )
 
@@ -1611,7 +1615,7 @@ class Naiaflow:
             except Exception:  # pagina recarregando: tenta no proximo ciclo
                 continue
         if len(found) < count:
-            raise RuntimeError(f"A Naiaflow entregou {len(found)} de {count} fotos do carrossel em 10 minutos.")
+            raise RuntimeError(f"A Naiaflow entregou {len(found)} de {count} fotos do carrossel em 18 minutos.")
         return [f"{b}/public" for b in list(found)[:count]]
 
 
