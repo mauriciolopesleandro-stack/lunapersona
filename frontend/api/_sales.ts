@@ -538,6 +538,13 @@ async function goalProgress(): Promise<{ target: number; cents: number; sales: n
       sales++;
       cents += o.gateway === STARS_GATEWAY ? Math.round(o.amount_cents * STAR_BRL_CENTS) : o.gateway === INTL_GATEWAY ? o.amount_cents * USD_BRL : o.amount_cents;
     }
+    // 09/12: ganhos da Fanvue (liquido em US$, lido no Insights dela e guardado em
+    // luna:fanvue-ganhos = {"usdCents":679,"vendas":1}) tambem contam para a meta
+    const fanvue = await runAs(id, async () => JSON.parse((await storeGet("luna:fanvue-ganhos").catch(() => null)) ?? "null")).catch(() => null);
+    if (fanvue && Number.isFinite(Number(fanvue.usdCents))) {
+      cents += Math.round(Number(fanvue.usdCents) * USD_BRL);
+      sales += Math.max(0, Math.floor(Number(fanvue.vendas) || 0));
+    }
   }
   const daysLeft = Math.max(0, Math.ceil((Date.parse(GOAL.until) - Date.now()) / 86400_000));
   return { target: GOAL.cents, cents, sales, daysLeft };
