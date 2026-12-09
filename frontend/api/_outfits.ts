@@ -51,10 +51,13 @@ const DANCE_CALL = [
 // piores da semana (05-07/12) e os com "Nota de 0 a 10?" passaram de 100 mil views.
 // Cleuza: pergunta simples em PT + EN; chamada para o link da bio so 3x por semana
 // (terca, quinta e sabado). Teste de 09 a 15/12; a Luna segue com DANCE_CALL.
+// 08/12 (2): Meta AI viu que pergunta de CONVITE ("Quem danca comigo?", "Acertei o
+// passo?") trouxe mais seguidores que a nota (4/12 e 30/11); a nota da mais views.
 const CLEUZA_ASK = [
+  "Quem dança comigo, meu amor? 💃 🌎 Who's dancing with me, baby? 💃",
+  "Acertei o passo? Fala a verdade 😏 🌎 Did I nail the move? Be honest 😏",
   "Nota de 0 a 10, meu amor? 😏 🌎 Rate me 0 to 10, baby? 😏",
-  "Quem aguenta uma coroa dessa? 🔥 🌎 Who can handle a woman like me? 🔥",
-  "De 0 a 10, quanto essa coroa merece? 💃 🌎 0 to 10, how much do I deserve? 💃",
+  "Dança comigo ou fica só olhando? 👀 🌎 Dance with me or just watching? 👀",
 ];
 const CLEUZA_BIO = [
   "O resto tá no link da bio 👆 🌎 The rest is in my bio link 👆",
