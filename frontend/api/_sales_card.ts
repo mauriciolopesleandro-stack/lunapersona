@@ -67,6 +67,26 @@ export async function fanvueRow(): Promise<SalesButton[] | null> {
   return link ? [{ text: `💳 Pay by card (Fanvue) — ${await fanvuePrice()} 🔥`, url: link }] : null;
 }
 
+// 10/12: Privacy (brasileiros: cartao ou Pix dentro da Privacy, assinatura mensal).
+// O Pix do bot quase nao fecha (2 de 90 fas); a Privacy entra como 2a opcao.
+// Sem link guardado (luna:privacy-link via personaKey) o botao nao aparece.
+const PRIVACY_KEY = "luna:privacy-link";
+const PRIVACY_PRICE_KEY = "luna:privacy-preco";
+const PRIVACY_DEFAULT_PRICE = "R$ 19,90/mês";
+const PRIVACY_RE = /^https:\/\/(www\.)?privacy\.com\.br\/(profile\/)?[A-Za-z0-9_.-]+\/?$/;
+
+export async function privacyLink(): Promise<string | null> {
+  const raw = await storeGet(PRIVACY_KEY).catch(() => null);
+  return raw && PRIVACY_RE.test(raw) ? raw : null;
+}
+
+export async function privacyRow(): Promise<SalesButton[] | null> {
+  const link = await privacyLink();
+  if (!link) return null;
+  const price = ((await storeGet(PRIVACY_PRICE_KEY).catch(() => null)) ?? "").trim() || PRIVACY_DEFAULT_PRICE;
+  return [{ text: `💳 Cartão ou Pix pela Privacy — ${price} 🔥`, url: link }];
+}
+
 // 30/11: avulsos no cartao. Cada pacote pode ter o proprio link do Tribute
 // (produto digital: o Tribute cobra e entrega os arquivos do pacote).
 // 01/12: o Tribute tambem da link web (https://web.tribute.tg/p/XXX)
@@ -139,6 +159,8 @@ export async function cardOfferRowsBr(): Promise<SalesButton[][]> {
     rows.push([{ text: `🇧🇷 Pix — ${productLabel(p)}`, callback_data: `pix:${p.id}` }]);
     if (own[p.id]) rows.push([{ text: `💳 Cartão de crédito — ${p.title}`, url: own[p.id].link }]);
   }
+  const pv = await privacyRow().catch(() => null);
+  if (pv) rows.push(pv);
   return rows;
 }
 
