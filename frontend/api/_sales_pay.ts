@@ -235,6 +235,16 @@ async function sendPix(salesToken: string, chatId: number, product: ProductRow, 
     parse_mode: "HTML",
     reply_markup: { inline_keyboard: [[{ text: "✅ Já paguei", callback_data: `paid:${order.id}` }]] },
   });
+  // 10/12: quem nao quer o Pix do bot pode assinar pela Privacy (cartao ou Pix la)
+  const { privacyRow } = await import("./_sales_card.js");
+  const pv = await privacyRow().catch(() => null);
+  if (pv) {
+    await telegram(salesToken, "sendMessage", {
+      chat_id: chatId,
+      text: "Prefere pagar no cartão? Me assina pela Privacy, lá tem todas as minhas fotos e vídeos 😈",
+      reply_markup: { inline_keyboard: [pv] },
+    }).catch(() => undefined);
+  }
 }
 
 // Outras formas de pagar (o que estiver ligado): cartao primeiro (estrelas do
