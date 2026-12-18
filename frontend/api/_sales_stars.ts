@@ -119,7 +119,8 @@ export async function sendStarsInvoice(salesToken: string, fan: FanRow, product:
       reply_markup: {
         inline_keyboard: [
           [{ text: foreign ? `💳 Pay ⭐ ${stars}` : `💳 Pagar ⭐ ${stars}`, pay: true }],
-          ...(otherRows ?? (foreign ? [[{ text: "🇧🇷 Pix (Brasil)", callback_data: `pix:${product.id}` }]] : [])),
+          // 18/12: sem botao Pix para quem e de fora (nao consegue pagar)
+          ...(otherRows ?? []),
         ],
       },
     });

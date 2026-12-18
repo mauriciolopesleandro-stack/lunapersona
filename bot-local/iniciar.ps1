@@ -10,7 +10,7 @@ $front = Join-Path $root "frontend"
 $logs = Join-Path $PSScriptRoot "logs"
 New-Item -ItemType Directory -Force $logs | Out-Null
 $port = 8787
-$public = "https://leandrolopes.tail5ce6a0.ts.net"
+$public = "https://leandrolopes-1.tail5ce6a0.ts.net"  # 17/12/2026: PC novo (SSD trocado); o antigo era leandrolopes
 Write-Host "--- $(Get-Date -Format s)"
 
 function Test-Saude([string]$u) {

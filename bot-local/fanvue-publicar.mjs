@@ -77,7 +77,7 @@ async function upload(file) {
 }
 
 async function posts(where) {
-  const q = `select=id,published_at,flags,post_media(position,media_assets(local_path,kind))&network=eq.telegram&persona=eq.cleuza&status=eq.publicado&${where}&order=published_at.asc&limit=10`;
+  const q = `select=id,published_at,flags,post_media(position,media_assets(local_path,kind))&network=eq.telegram&persona=eq.cleuza&status=eq.publicado&${where}&order=published_at.asc&limit=1000`; // 18/12/2026: era 10 e os posts depois do 10o nunca subiam
   const r = await fetch(`${SB}/rest/v1/posts?${q}`, { headers: SBH });
   if (!r.ok) throw new Error(`supabase ${r.status}`);
   return (await r.json()).filter((p) => p.flags?.adultDest?.channel);

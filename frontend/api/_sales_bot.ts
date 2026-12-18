@@ -115,7 +115,25 @@ export async function productsForSale(): Promise<SaleProduct[]> {
   // o VIP e o acesso ao canal +18 (Meu perfil -> Canal +18)
   const vipReady = Boolean(await telegramChannel().catch(() => null));
   const promo = await promoConfig();
-  return products.filter((p) => (p.kind === "vip" ? vipReady : withMedia.has(p.id))).map((p) => withPromo(p, promo));
+  const only = await saleOnly();
+  return products
+    .filter((p) => (p.kind === "vip" ? vipReady : withMedia.has(p.id)))
+    .filter((p) => !only || only.has(p.id))
+    .map((p) => withPromo(p, promo));
+}
+
+// 18/12: teste "um pacote so" (R$ 4,99): a chave luna:so-vende (lista de ids, por
+// persona) deixa a venda so esses pacotes. Os outros continuam ativos, entao o VIP
+// segue recebendo as fotos deles. Sem a chave, tudo como antes.
+const SALE_ONLY_KEY = "luna:so-vende";
+async function saleOnly(): Promise<Set<string> | null> {
+  if (!storeConfigured()) return null;
+  try {
+    const ids = JSON.parse((await storeGet(SALE_ONLY_KEY)) ?? "null");
+    return Array.isArray(ids) && ids.length ? new Set(ids.map(String)) : null;
+  } catch {
+    return null;
+  }
 }
 
 const AGE_TEXT = "Oi! Aqui é a Luna 💛\n\nAqui tem conteúdo só para maiores de 18 anos. Se você tem 18 ou mais, vem comigo curtir os meus melhores momentos 😘";
@@ -257,6 +275,9 @@ async function buy(token: string, fan: FanRow, productId: string, chatId: number
   const { abroadRows } = await import("./_sales_pay.js");
   // escolheu o pais na confirmacao da idade (23/11): vale mais que a lingua do Telegram
   const foreign = (await fanAbroad(fan.id)) ?? isForeign(lang);
+  // 18/12: fa de fora nao consegue pagar Pix (precisa de banco brasileiro) e so
+  // gerava pendente: botao Pix antigo (chamada, ajuda) vira o cartao (estrelas)
+  if (foreign && how === "pix") how = "estrelas";
   // fora do Brasil: o nome do pacote em ingles na fatura e na pagina da cripto
   const { ctaConfig } = await import("./_sales_cta.js");
   let product = foreign ? { ...sold, title: titleEn(sold, (await ctaConfig()).titlesEn) } : sold;
@@ -283,7 +304,7 @@ async function buy(token: string, fan: FanRow, productId: string, chatId: number
     // cripto fora do ar: o fa de fora que tocou nela recebe o cartao (estrelas)
     if (how === "intl" && foreign && (await sendStarsInvoice(token, fan, product, chatId, foreign, others).catch(() => false))) return;
   }
-  if (await startPayment(token, fan, product, chatId, site)) return;
+  if (!foreign && (await startPayment(token, fan, product, chatId, site))) return;
   // Pix desligado: ainda da para pagar de fora do Brasil
   if (how !== "intl" && (await startIntl(token, fan, product, chatId, site, await abroadRows(product, "intl")).catch(() => false))) return;
   if (how !== "estrelas" && (await sendStarsInvoice(token, fan, product, chatId, foreign).catch(() => false))) return;
