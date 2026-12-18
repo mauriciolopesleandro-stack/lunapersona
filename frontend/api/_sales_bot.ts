@@ -288,12 +288,22 @@ async function buy(token: string, fan: FanRow, productId: string, chatId: number
     const { fanvueRow, sendStepPhoto: stepPhoto } = await import("./_sales_card.js");
     const fv = await fanvueRow().catch(() => null);
     if (fv) {
-      const rows = (await abroadRows(product)).filter((r) => r[0]?.url !== fv[0].url);
+      // botoes curtos (os textos longos cortavam no celular)
+      const tail = (t: string) => t.split("— ").pop() ?? "";
+      const rows = (await abroadRows(product))
+        .filter((r) => r[0]?.url !== fv[0].url)
+        .map((r) => {
+          const b = r[0];
+          if (b?.callback_data?.startsWith("stars:")) return [{ ...b, text: `💳 Telegram Stars — ${tail(b.text)}` }];
+          if (b?.callback_data?.startsWith("intl:")) return [{ ...b, text: `🪙 Crypto — ${tail(b.text)}` }];
+          if (b?.url) return [{ ...b, text: `💳 Card — ${tail(b.text).replace(/\s*🔥$/, "")}` }];
+          return r;
+        });
       await stepPhoto(token, chatId, fan.first_name, true).catch(() => undefined);
       await telegram(token, "sendMessage", {
         chat_id: chatId,
         text: "👇 Best way, babe: subscribe on my Fanvue (card, Apple Pay or Google Pay). You get everything there and I chat with you every day 😘\n\nCan't use Fanvue? Pay right here below.",
-        reply_markup: { inline_keyboard: [[{ ...fv[0], text: `⭐ RECOMMENDED: Fanvue — ${fv[0].text.split("— ").pop()}` }], ...rows] },
+        reply_markup: { inline_keyboard: [[{ ...fv[0], text: `⭐ Fanvue — ${tail(fv[0].text).replace(/\s*🔥$/, "").replace("/month", "/mo")}` }], ...rows] },
       });
       return;
     }
