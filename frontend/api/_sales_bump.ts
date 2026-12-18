@@ -105,16 +105,18 @@ export async function askBump(token: string, fan: FanRow, sold: ProductRow, chat
 Add my ${other}: photos and videos that are in NO pack and NOT in the channel, only for whoever takes them now 😏🔥
 
 All of it for just ⭐ ${plusStars} more 👇`;
-      yes = `✅ ADD — ⭐ ${stars + plusStars}`;
-      no = `❌ No thanks — ⭐ ${stars}`;
+      // 18/12: "No thanks — 65" parecia recusar o pacote; agora diz o que leva
+      yes = `✅ YES, add the Bonus — ⭐ ${stars + plusStars}`;
+      no = `Just the ${mine} — ⭐ ${stars}`;
     } else {
       text = `🎉🎁 SUA COMPRA FOI PREMIADA! 🏆
 
 Leva junto o meu ${other}: fotos e vídeos que não estão em nenhum pacote nem no canal, só pra quem pegar agora 😏🔥
 
 Tudo isso por só + ${price(plus)} 👇`;
-      yes = `✅ ADICIONAR — ${price(sold.price_cents + plus)}`;
-      no = `❌ NÃO QUERO — ${price(sold.price_cents)}`;
+      // 18/12: "NÃO QUERO — R$ 4,99" parecia "não quero pagar 4,99"; agora diz o que leva
+      yes = `✅ QUERO O BÔNUS — ${price(sold.price_cents + plus)}`;
+      no = `Só o ${mine} — ${price(sold.price_cents)}`;
     }
   } else if (foreign) {
     const stars = await starsOf(sold);
