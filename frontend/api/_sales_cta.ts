@@ -321,6 +321,12 @@ async function buyButtons(lang: FanLang = "pt"): Promise<{ text: string; callbac
     const fv = await fanvueRow().catch(() => null);
     if (fv) rows.unshift(fv);
   }
+  // 18/12: brasileiro ve a Privacy logo embaixo dos pacotes ("Conheça a Privacy")
+  if (lang !== "en" && rows.length) {
+    const { privacyMenuRow } = await import("./_sales_card.js");
+    const pv = await privacyMenuRow().catch(() => null);
+    if (pv) rows.push(pv);
+  }
   return rows;
 }
 

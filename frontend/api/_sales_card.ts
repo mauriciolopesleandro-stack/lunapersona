@@ -87,6 +87,15 @@ export async function privacyRow(): Promise<SalesButton[] | null> {
   return [{ text: `💳 Cartão ou Pix pela Privacy — ${price} 🔥`, url: link }];
 }
 
+// 18/12: botao do menu (brasileiros), embaixo dos pacotes
+export async function privacyMenuRow(): Promise<SalesButton[] | null> {
+  const link = await privacyLink();
+  if (!link) return null;
+  const price = ((await storeGet(PRIVACY_PRICE_KEY).catch(() => null)) ?? "").trim() || PRIVACY_DEFAULT_PRICE;
+  // curto para caber inteiro no botao do celular
+  return [{ text: `💳 Conheça a Privacy ${price.replace(/\/m[eê]s$/i, "").trim()}`, url: link }];
+}
+
 // 30/11: avulsos no cartao. Cada pacote pode ter o proprio link do Tribute
 // (produto digital: o Tribute cobra e entrega os arquivos do pacote).
 // 01/12: o Tribute tambem da link web (https://web.tribute.tg/p/XXX)

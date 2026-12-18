@@ -201,7 +201,13 @@ export async function sendMenu(token: string, chatId: number, fan?: FanRow, lang
   }
   const shown: FanLang = (lang === undefined ? (fan ? await fanLang(fan) : "pt") : lang) === "en" ? "en" : "pt";
   const labels = await packLabels(products, shown);
-  const rows = products.map((p, i) => [{ text: labels[i], callback_data: `buy:${p.id}` }]);
+  const rows: { text: string; callback_data?: string; url?: string }[][] = products.map((p, i) => [{ text: labels[i], callback_data: `buy:${p.id}` }]);
+  // 18/12: brasileiro ve a Privacy logo embaixo dos pacotes
+  if (shown !== "en" && products.length) {
+    const { privacyMenuRow } = await import("./_sales_card.js");
+    const pv = await privacyMenuRow().catch(() => null);
+    if (pv) rows.push(pv);
+  }
   if (mine.length) rows.push([{ text: shown === "en" ? "📂 My packages" : "📂 Meus pacotes", callback_data: "mine" }]);
   // com previas cadastradas: a previa da vez + a historia dela (ou o texto do menu) + os botoes
   const { previews, sendCta, fill } = await import("./_sales_cta.js");
