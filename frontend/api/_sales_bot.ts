@@ -281,6 +281,23 @@ async function buy(token: string, fan: FanRow, productId: string, chatId: number
   // fora do Brasil: o nome do pacote em ingles na fatura e na pagina da cripto
   const { ctaConfig } = await import("./_sales_cta.js");
   let product = foreign ? { ...sold, title: titleEn(sold, (await ctaConfig()).titlesEn) } : sold;
+  // 18/12: gringo vai direto para a Fanvue (US$ 3,99/mes, renova; desde 07/12 as
+  // estrelas tiveram 22 tentativas e 0 pagas, cripto 0) sem o presente (o bonus e so
+  // do bot). Estrelas e cripto ficam embaixo como alternativa.
+  if (foreign && how === "auto") {
+    const { fanvueRow, sendStepPhoto: stepPhoto } = await import("./_sales_card.js");
+    const fv = await fanvueRow().catch(() => null);
+    if (fv) {
+      const rows = (await abroadRows(product)).filter((r) => r[0]?.url !== fv[0].url);
+      await stepPhoto(token, chatId, fan.first_name, true).catch(() => undefined);
+      await telegram(token, "sendMessage", {
+        chat_id: chatId,
+        text: "👇 Best way, babe: subscribe on my Fanvue (card, Apple Pay or Google Pay). You get everything there and I chat with you every day 😘\n\nCan't use Fanvue? Pay right here below.",
+        reply_markup: { inline_keyboard: [[{ ...fv[0], text: `⭐ RECOMMENDED: Fanvue — ${fv[0].text.split("— ").pop()}` }], ...rows] },
+      });
+      return;
+    }
+  }
   // 05/12 order bump: pelo menu (Ensaio/Album), antes de cobrar, a pergunta do par;
   // com oferta individual valendo (recuperar/upsell) nao pergunta
   const bumps = await import("./_sales_bump.js");
