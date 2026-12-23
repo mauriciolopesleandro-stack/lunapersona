@@ -24,14 +24,19 @@ const DAY = 86400_000;
 // A Luna continua com GOALS/GOAL_TIMES de sempre.
 const weekday = (day: string) => new Date(`${day}T12:00:00${OFFSET}`).getUTCDay(); // 0 = domingo
 const CLEUZA_FEED_DAYS = [0, 4];
+// 23/12: teste de 26/12 a 01/01 com os Reels de volta as 18:00 todos os dias (entrou
+// menos gente no bot depois da troca para 13h). Segue 18:00 ate ele decidir.
+const CLEUZA_REELS_18H = "2026-12-26";
 export function goalsFor(day: string): Record<Goal, number> {
   if (personaId() !== "cleuza") return GOALS;
   return { ...GOALS, Feed: CLEUZA_FEED_DAYS.includes(weekday(day)) ? 1 : 0 };
 }
 export function timesFor(goal: Goal, day: string): string[] {
   if (personaId() !== "cleuza") return GOAL_TIMES[goal];
-  const weekend = [0, 6].includes(weekday(day));
-  if (goal === "Reels") return [weekend ? "14:30" : "13:00"];
+  if (goal === "Reels") {
+    if (day >= CLEUZA_REELS_18H) return ["18:00"];
+    return [[0, 6].includes(weekday(day)) ? "14:30" : "13:00"];
+  }
   if (goal === "Feed") return ["07:00"];
   return GOAL_TIMES[goal];
 }
