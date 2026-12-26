@@ -184,7 +184,10 @@ export async function queueBlur(postId: string, positions: number[] | "all"): Pr
 
 // fotos e Reels novos (sem reaproveitar outro item) e correcoes, que tem foto
 // propria (no Reels, media_path e a foto de onde o video sai)
-const QUEUE_FILTER = "status=eq.na_fila&or=(source_item_id.is.null,media_path.not.is.null)";
+// 26/12: o par (TikTok) de um video que falhou no fim ja tinha media_path e era pego
+// como pedido novo (geraria e pagaria de novo). Agora o par so entra com correcao/acao.
+const like = (prefix: string) => `note.like.${encodeURIComponent(prefix.slice(0, prefix.indexOf(":")))}*`;
+const QUEUE_FILTER = `status=eq.na_fila&or=(source_item_id.is.null,and(media_path.not.is.null,or(${like(CORRECTION_PREFIX)},${like(ACTION_PREFIX)})))`;
 
 // Carrossel: o plano da foto do chat guarda quantas fotos (request.photos). O
 // robo gera todas no mesmo item (mesmo ensaio, pose e angulo diferentes); Feed e
@@ -657,6 +660,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       if (actionOf(item)) {
         for (const it of family) if (it.post_id) await cancelUnpublishedPost(it.post_id);
       } else if (correction && item.post_id) await cancelDraftPost(item.post_id);
+      else if (!correction) {
+        // nova tentativa de um pedido que ja tinha criado as publicacoes: as antigas
+        // saem, senao ficavam duas iguais na agenda (26/12)
+        for (const it of family) if (it.post_id) await cancelUnpublishedPost(it.post_id);
+      }
       const groupId = family.length > 1 ? crypto.randomUUID() : null;
       const targets = [];
       for (const it of family) {
