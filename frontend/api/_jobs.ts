@@ -258,29 +258,32 @@ async function createContainer(conn: IgConnection, format: string, uploads: Uplo
   const urls = await Promise.all(uploads.map((u) => storageReadUrl(UPLOAD_BUCKET, u.storage_path, 6 * 3600)));
   const isVideo = (u: UploadRow) => u.mime_type.startsWith("video/");
   const create = (params: Record<string, string>) => igCreateContainer(conn.userId, conn.token, params, conn.host);
+  // 27/12: rotulo "Info de IA" (is_ai_generated, API de 22/06/2026). No carrossel vai
+  // so no conteiner principal, nunca nas fotos de dentro.
+  const ai: Record<string, string> = flags.aiGenerated ? { is_ai_generated: "true" } : {};
   if (format === "Stories") {
-    return create({ media_type: "STORIES", [isVideo(uploads[0]) ? "video_url" : "image_url"]: urls[0] });
+    return create({ media_type: "STORIES", [isVideo(uploads[0]) ? "video_url" : "image_url"]: urls[0], ...ai });
   }
   if (format === "Reels" || (uploads.length === 1 && isVideo(uploads[0]))) {
-    const params: Record<string, string> = { media_type: "REELS", video_url: urls[0], caption };
+    const params: Record<string, string> = { media_type: "REELS", video_url: urls[0], caption, ...ai };
     if (format === "Reels" && flags.igAudio && conn.provider === "facebook_login") {
       params.audio_configuration = JSON.stringify({ audio_id: flags.igAudio.id, audio_volume: 90, video_volume: 40 });
     }
     return create(params);
   }
-  if (uploads.length === 1) return create({ image_url: urls[0], caption });
+  if (uploads.length === 1) return create({ image_url: urls[0], caption, ...ai });
   const children: string[] = [];
   for (const [i, u] of uploads.entries()) {
     children.push(await create(isVideo(u) ? { media_type: "VIDEO", video_url: urls[i], is_carousel_item: "true" } : { image_url: urls[i], is_carousel_item: "true" }));
   }
-  return create({ media_type: "CAROUSEL", children: children.join(","), caption });
+  return create({ media_type: "CAROUSEL", children: children.join(","), caption, ...ai });
 }
 
 // Stories com varias fotos (31/10): cada foto vira um Stories, na ordem. O
 // progresso fica no external_container_id ("<quantos ja sairam>:<conteiner>")
 // para uma nova tentativa nao repetir o que ja saiu. Devolve null quando todos
 // sairam, ou "esperar" se o Instagram ainda processa a midia.
-async function publishStoriesSeq(conn: IgConnection, d: DestinationRow, uploads: UploadRow[]): Promise<{ mediaId: string } | "esperar"> {
+async function publishStoriesSeq(conn: IgConnection, d: DestinationRow, uploads: UploadRow[], flags: PostFlags): Promise<{ mediaId: string } | "esperar"> {
   const [doneText, saved] = (d.external_container_id ?? "0:").split(":");
   let done = Number(doneText) || 0;
   let container = saved || null;
@@ -288,7 +291,7 @@ async function publishStoriesSeq(conn: IgConnection, d: DestinationRow, uploads:
   const save = (value: string) => dbUpdateWhere("post_destinations", `id=eq.${d.id}`, { external_container_id: value, last_error: null });
   while (done < uploads.length) {
     if (!container) {
-      container = await createContainer(conn, "Stories", [uploads[done]], "", {});
+      container = await createContainer(conn, "Stories", [uploads[done]], "", flags);
       await save(`${done}:${container}`);
     }
     const status = await igWaitReady(container, conn.token, 8, 3000, conn.host);
@@ -339,7 +342,7 @@ async function runInstagram(job: JobRow): Promise<Outcome> {
   try {
     for (const d of dests) {
       if (d.format === "Stories" && uploads.length > 1) {
-        const out = await publishStoriesSeq(conn, d, uploads);
+        const out = await publishStoriesSeq(conn, d, uploads, post.flags ?? {});
         if (out === "esperar") return waitMore(job, post);
         await dbUpdateWhere("post_destinations", `id=eq.${d.id}&status=eq.pendente`, {
           status: "publicado",

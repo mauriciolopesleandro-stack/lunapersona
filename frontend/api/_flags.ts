@@ -112,7 +112,8 @@ export function translateFlags(network: FlagNetwork, formats: string[], mode: "m
   if (flags.aiGenerated) {
     if (auto && tiktokPhotos) add("aiGenerated", "automatico", "vai com o rótulo de conteúdo gerado por IA do TikTok");
     else if (network === "tiktok") add("aiGenerated", "no_app", "ao publicar, ative “Conteúdo gerado por IA” nas opções do TikTok");
-    else if (network === "instagram") add("aiGenerated", "no_app", "a API do Instagram não marca IA: ative o rótulo “Info de IA” no app");
+    else if (network === "instagram" && auto) add("aiGenerated", "automatico", "vai com o rótulo “Info de IA” do Instagram");
+    else if (network === "instagram") add("aiGenerated", "no_app", "ao publicar, ative o rótulo “Info de IA” no app");
     else add("aiGenerated", "no_app", "o Telegram não tem rótulo de IA: avise na legenda se quiser");
   }
   if (flags.music) {
