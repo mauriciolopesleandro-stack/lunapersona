@@ -27,9 +27,12 @@ const CLEUZA_FEED_DAYS = [0, 4];
 // 23/12: teste de 26/12 a 01/01 com os Reels de volta as 18:00 todos os dias (entrou
 // menos gente no bot depois da troca para 13h). Segue 18:00 ate ele decidir.
 const CLEUZA_REELS_18H = "2026-12-26";
+// 27/12: semana de recuperacao com 3 Reels novos (31/12, 01/01 e 03/01, sempre 18:00):
+// estes dias ficam sem Reels para o video novo cair no dia certo. Depois, 1 por dia.
+const CLEUZA_NO_REELS = ["2026-12-29", "2026-12-30", "2027-01-02"];
 export function goalsFor(day: string): Record<Goal, number> {
   if (personaId() !== "cleuza") return GOALS;
-  return { ...GOALS, Feed: CLEUZA_FEED_DAYS.includes(weekday(day)) ? 1 : 0 };
+  return { ...GOALS, Feed: CLEUZA_FEED_DAYS.includes(weekday(day)) ? 1 : 0, Reels: CLEUZA_NO_REELS.includes(day) ? 0 : 1 };
 }
 export function timesFor(goal: Goal, day: string): string[] {
   if (personaId() !== "cleuza") return GOAL_TIMES[goal];

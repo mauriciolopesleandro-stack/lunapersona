@@ -58,7 +58,17 @@ const CLEUZA_ASK = [
   "Acertei o passo? Fala a verdade 😏 🌎 Did I nail the move? Be honest 😏",
   "Nota de 0 a 10, meu amor? 😏 🌎 Rate me 0 to 10, baby? 😏",
   "Dança comigo ou fica só olhando? 👀 🌎 Dance with me or just watching? 👀",
+  // 27/12: mais perguntas (a nota de 0 a 10 saiu em 4 de 7 Reels e cansou)
+  "Café ou cerveja comigo? ☕🍺 🌎 Coffee or beer with me? ☕🍺",
+  "De onde você tá me vendo, meu amor? 🌎 Where are you watching me from, baby?",
+  "Praia ou piscina, meu amor? 🌊 🌎 Beach or pool, baby? 🌊",
 ];
+// 27/12: legendas das datas da semana de recuperacao (plano do Muse ajustado)
+const CLEUZA_DATES: Record<string, string> = {
+  "2026-12-31": "Pronta pra virada, meu amor ✨ Que nota você dá pra esse branco? 🌎 Ready for New Year's Eve, baby ✨ How do you rate this white look?\nMeu cantinho tá no link da bio 👑 🌎 Link in bio 👑\n#maturewoman #over40",
+  "2027-01-01": "Feliz 2027, meu amor 🎆 Qual seu desejo pra esse ano? 🌎 Happy 2027, baby 🎆 What's your wish for this year?\n#maturewoman #over40",
+  "2027-01-03": "Praia ou piscina, meu amor? 🌊 Responde aí que eu quero saber 🌎 Beach or pool, baby? 🌊 Tell me\nManda pra quem ia comigo 😂 🌎 Send it to who's coming with me 😂\n#maturewoman #over40",
+};
 const CLEUZA_BIO = [
   "O resto tá no link da bio 👆 🌎 The rest is in my bio link 👆",
   "Meu cantinho secreto tá na bio, meu amor 🤫 🌎 My secret spot is in my bio 🤫",
@@ -70,7 +80,10 @@ export function danceCaption(at: string | number | Date, seed = "", persona = "l
   const index = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(day);
   const pick = [...seed].reduce((sum, c) => sum + c.charCodeAt(0), Math.floor(when.getTime() / 86_400_000));
   if (persona === "cleuza") {
-    const ask = CLEUZA_ASK[pick % CLEUZA_ASK.length];
+    const dated = CLEUZA_DATES[when.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" })];
+    if (dated) return dated;
+    // so o dia decide a pergunta: nunca repete antes de passar por todas
+    const ask = CLEUZA_ASK[Math.floor((when.getTime() - 3 * 3600_000) / 86_400_000) % CLEUZA_ASK.length];
     return [2, 4, 6].includes(index) ? `${ask}\n${CLEUZA_BIO[pick % CLEUZA_BIO.length]}` : ask;
   }
   return `${DANCE_DAY[Math.max(0, index)]} ${DANCE_CALL[pick % DANCE_CALL.length]}`;
