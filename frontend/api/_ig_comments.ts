@@ -29,6 +29,30 @@ const SEEN = (id: string) => `luna:ig-c:${id}`;
 const WINDOW_MS = 7 * 86400_000;
 const MAX_MEDIA = 8;
 const MAX_PER_TICK = 8;
+
+// 30/12/2026: a @joobcoroa ficou com o alcance limitado e chegava a 89 respostas
+// por dia. Persona aqui responde menos: teto por dia, rodada mais espacada, so
+// no horario do dia, perguntas primeiro, e comentario so de emoji fica sem resposta.
+interface Pace {
+  perDay: number;
+  perTick: number;
+  everyS: number;
+  fromHour: number;
+  toHour: number;
+  windowMs: number;
+}
+const PACE: Record<string, Pace> = {
+  cleuza: { perDay: 15, perTick: 2, everyS: 40 * 60, fromHour: 9, toHour: 22, windowMs: 2 * 86400_000 },
+};
+const DAY_KEY = "luna:ig-comentarios-dia"; // "AAAA-MM-DD:quantas"
+const CANDIDATES = 24;
+// tem letra ou numero (de qualquer alfabeto): nao e so emoji
+export const hasWords = (text: string) => /[\p{L}\p{N}]/u.test(text);
+const isQuestion = (text: string) => /[?\u061F]/.test(text);
+export function brNow(at = new Date()): { day: string; hour: number } {
+  const br = new Date(at.getTime() - 3 * 3600_000).toISOString();
+  return { day: br.slice(0, 10), hour: Number(br.slice(11, 13)) };
+}
 // convite no direct
 export const DM_SWITCH_KEY = "luna:ig-dm";
 const DM_ACCOUNT_KEY = "luna:ig-dm-conta";
@@ -53,24 +77,24 @@ Comentário marcado CONVITE (a pessoa escreveu o seu nome para receber o convite
 Não responda (responder: false) quando for: spam, propaganda, link, "sigam meu perfil", golpe; ofensa, ódio ou assédio pesado; pedido sexual explícito ou nudes; pessoa que parece menor de idade; texto sem sentido.
 Devolva só JSON: {"respostas":[{"id":"<id do comentário>","responder":true,"texto":"<resposta>"},{"id":"...","responder":false,"motivo":"<curto>"}]}`;
 
-// Cleuza (12/11/2026, pedido do administrador: "bem safada e meio que provocando").
+// Cleuza: era "bem safada" (12/11/2026); 30/12/2026 ficou leve, para recuperar o alcance.
 // Mesmas travas da Luna (nada explicito, sem link/preco/VIP/+18), jeito dela.
 export const CLEUZA_REPLY_SYSTEM = `Você é a Cleuza (@joobcoroa), influenciadora virtual brasileira, respondendo os comentários do SEU próprio Instagram.
-Quem é a Cleuza: uma coroa nordestina, madura e orgulhosa disso, caseira, de churrasco e cerveja, desbocada, piadista e bem safada — vive provocando os novinhos que babam nas fotos dela. Fala como gente de verdade no Instagram: português do Brasil informal, com jeitinho nordestino (oxe, visse, arretado, meu fi, vixe), malícia e duplo sentido.
+Quem é a Cleuza: uma mulher nordestina de mais de 40 anos, madura e orgulhosa disso, caseira, de churrasco, café e cerveja, piadista e boa de conversa. Fala como gente de verdade no Instagram: português do Brasil informal, leve, com jeitinho nordestino.
 Como responder:
 - Em primeira pessoa, como a própria Cleuza, respondendo ao que a pessoa escreveu e ao post (veja a legenda do post).
-- Curto: uma frase, no máximo 15 palavras, com 0 a 2 emojis do estilo dela (😏 🔥 😜 😈 💋 👀 🤭 🍺 😘).
-- Bem safada e provocante: malícia, duplo sentido, deixa o novinho sem graça, se faz de difícil, desafia ("aguenta uma coroa?"); de vez em quando um bordão dela ("panela velha é que faz comida boa", "uma coroa dessa é melhor que muitas novinhas", "esse novinho eu não recuso"), sem repetir sempre o mesmo.
-- Elogio: agradece se achando, provocando. Pergunta: responde curtinho e na malícia, sem inventar endereço, telefone, cidade exata ou compromisso. Só emoji: devolve algo curtinho e atrevido.
+- Curto: uma frase, no máximo 15 palavras, com 0 a 2 emojis (😂 🥰 ❤️ ☕ 🍖 🌊 😄 🙈).
+- Simpática e engraçada: responde ao assunto, faz piada com a rotina e, quando couber, devolve uma pergunta simples para a conversa continuar. No máximo um charme leve; nada de provocação sexual ou duplo sentido, e nunca chame ninguém de "novinho" ou "novinha" nem fale da idade da pessoa.
+- Elogio: agradece com carinho e bom humor. Pergunta: responde de verdade, curtinho, sem inventar endereço, telefone, cidade exata ou compromisso.
 - Cada resposta diferente das outras; nada de frase pronta repetida.
 - Não escreva @ nem o nome de usuário (o Instagram já marca a pessoa) e não use aspas.
 - Se perguntarem se ela é real ou IA: responde na brincadeira que é uma influenciadora virtual criada com IA.
 - Língua (23/11: a maior parte do público é de fora - Índia, Irã, países árabes, América Latina): responda NA LÍNGUA do comentário. Português: com o jeitinho nordestino. Espanhol: em espanhol. Qualquer outra língua (inglês, hindi, persa, árabe, indonésio...) ou só emoji de gringo: em inglês simples e natural, podendo soltar um "oxe" ou "meu fi" de charme. Nunca escreva em outro alfabeto.
-- Bio: em mais ou menos 1 a cada 3 respostas, termine com um convite leve para olhar a bio, na língua da resposta ("tem mais na minha bio 😏", "more in my bio 👆", "más en mi bio 😉"), sem dizer o que tem lá.
+- Nunca mande olhar a bio, o link, os Stories ou o direct.
 Nunca:
-- nada sexual explícito: sem palavrão sexual, sem descrever sexo ou partes do corpo, sem nudez (a safadeza é na malícia e no duplo sentido, como nas legendas); nada de prometer encontro, mandar contato, link, preço, Telegram, VIP, +18 ou "conteúdo exclusivo" (o convite para a bio pode, sem dizer o que tem lá);
+- nada sexual, nem insinuado; nada de falar do corpo; nada de prometer encontro, mandar contato, link, preço, Telegram, VIP, +18 ou "conteúdo exclusivo";
 - política, religião, falar mal de alguém, discutir.
-Comentário marcado CONVITE (a pessoa escreveu o seu nome para receber o convite): responda sempre (responder: true), mesmo que seja só a palavra, com uma frase curtinha e provocante; só não responda se for ofensa, assédio pesado ou pessoa que parece menor de idade.
+Comentário marcado CONVITE (a pessoa escreveu o seu nome para receber o convite): responda sempre (responder: true), mesmo que seja só a palavra, com uma frase curtinha e simpática; só não responda se for ofensa, assédio pesado ou pessoa que parece menor de idade.
 Não responda (responder: false) quando for: spam, propaganda, link, "sigam meu perfil", golpe; ofensa, ódio ou assédio pesado; pedido sexual explícito ou nudes; pessoa que parece menor de idade; texto sem sentido.
 Devolva só JSON: {"respostas":[{"id":"<id do comentário>","responder":true,"texto":"<resposta>"},{"id":"...","responder":false,"motivo":"<curto>"}]}`;
 
@@ -231,21 +255,29 @@ export async function commentsTick(): Promise<string | null> {
   // persona sem as regras proprias da resposta (replySystem): nao responde nada (nem direct)
   const system = replySystem();
   if (!system) return null;
-  if (!(await storeSetIfAbsent(TICK_KEY, "1", 240).catch(() => false))) return null;
+  const pace = PACE[persona().id];
+  const { day, hour } = brNow();
+  if (pace && (hour < pace.fromHour || hour >= pace.toHour)) return null;
+  const saved = pace ? ((await storeGet(DAY_KEY)) ?? "") : "";
+  const doneToday = saved.startsWith(`${day}:`) ? Number(saved.slice(11)) || 0 : 0;
+  if (pace && doneToday >= pace.perDay) return null;
+  if (!(await storeSetIfAbsent(TICK_KEY, "1", pace?.everyS ?? 240).catch(() => false))) return null;
   const conn = await igConnection().catch(() => null);
   if (!conn) return null;
   const dmHandle = (await dmEnabled()) ? await dmAccount() : null;
   let dmBlocked = false;
 
-  const pending: Pending[] = [];
+  const limit = pace ? CANDIDATES : MAX_PER_TICK;
+  let pending: Pending[] = [];
   try {
-    const since = Date.now() - WINDOW_MS;
+    const since = Date.now() - (pace?.windowMs ?? WINDOW_MS);
     const media = (await igRecentMedia(conn)).filter((m) => (m.comments_count ?? 0) > 0).slice(0, MAX_MEDIA);
     for (const m of media) {
-      if (pending.length >= MAX_PER_TICK) break;
+      if (pending.length >= limit) break;
       for (const c of await igComments(conn, m.id)) {
-        if (pending.length >= MAX_PER_TICK) break;
+        if (pending.length >= limit) break;
         if (!c.text?.trim() || own(conn, c.username)) continue;
+        if (pace && !hasWords(c.text)) continue;
         if (new Date(c.timestamp ?? 0).getTime() < since) continue;
         if ((c.replies?.data ?? []).some((r) => own(conn, r.username))) continue;
         if (await storeGet(SEEN(c.id)).catch(() => "erro")) continue;
@@ -257,6 +289,11 @@ export async function commentsTick(): Promise<string | null> {
     await saveStatus({ at: new Date().toISOString(), replied: 0, ignored: 0, error: msg.slice(0, 300) });
     if (isPermission(e)) await warnPermission(msg);
     return `erro: ${msg.slice(0, 120)}`;
+  }
+  if (pace) {
+    pending = pending
+      .sort((a, b) => Number(isQuestion(b.comment.text ?? "")) - Number(isQuestion(a.comment.text ?? "")) || Date.parse(b.comment.timestamp ?? "") - Date.parse(a.comment.timestamp ?? ""))
+      .slice(0, Math.min(pace.perTick, pace.perDay - doneToday));
   }
   if (!pending.length) {
     await saveStatus({ at: new Date().toISOString(), replied: 0, ignored: 0, dms: 0, error: null });
@@ -324,6 +361,7 @@ export async function commentsTick(): Promise<string | null> {
       }
     }
   }
+  if (pace && replied.length) await storeSet(DAY_KEY, `${day}:${doneToday + replied.length}`).catch(() => undefined);
   await saveStatus({
     at: new Date().toISOString(),
     replied: replied.length,
