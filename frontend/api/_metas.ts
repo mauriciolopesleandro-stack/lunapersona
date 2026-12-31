@@ -30,12 +30,32 @@ const CLEUZA_REELS_18H = "2026-12-26";
 // 27/12: semana de recuperacao com 3 Reels novos (31/12, 01/01 e 03/01, sempre 18:00):
 // estes dias ficam sem Reels para o video novo cair no dia certo. Depois, 1 por dia.
 const CLEUZA_NO_REELS = ["2026-12-29", "2026-12-30", "2027-01-02"];
+// 31/12: grade nova do administrador a partir de 01/01/2027 (250 creditos por mes):
+// Feed todo dia, 5 Stories por dia, Reels dia sim, dia nao (3 ou 4 por semana) e
+// horarios diferentes em cada dia da semana. Indice: 0 = domingo.
+const CLEUZA_2027 = "2027-01-01";
+const CLEUZA_WEEK: Record<"Feed" | "Stories" | "Reels", string[][]> = {
+  Feed: [["10:15"], ["19:35"], ["12:10"], ["08:25"], ["19:05"], ["12:35"], ["17:20"]],
+  Reels: [["19:10"], ["12:20"], ["18:40"], ["15:10"], ["12:45"], ["18:15"], ["11:30"]],
+  Stories: [
+    ["09:20", "11:50", "14:35", "17:10", "20:45"],
+    ["07:40", "10:25", "14:05", "17:30", "21:10"],
+    ["08:15", "10:50", "13:40", "16:25", "20:20"],
+    ["07:25", "11:10", "13:20", "17:45", "21:25"],
+    ["08:35", "10:40", "14:50", "16:55", "20:55"],
+    ["07:50", "11:20", "14:15", "16:35", "21:40"],
+    ["09:05", "13:10", "15:25", "18:50", "20:30"],
+  ],
+};
+const reelsDay = (day: string) => Math.round((Date.parse(`${day}T12:00:00Z`) - Date.parse(`${CLEUZA_2027}T12:00:00Z`)) / DAY) % 2 === 0;
 export function goalsFor(day: string): Record<Goal, number> {
   if (personaId() !== "cleuza") return GOALS;
+  if (day >= CLEUZA_2027) return { ...GOALS, Feed: 1, Stories: 5, Reels: reelsDay(day) ? 1 : 0 };
   return { ...GOALS, Feed: CLEUZA_FEED_DAYS.includes(weekday(day)) ? 1 : 0, Reels: CLEUZA_NO_REELS.includes(day) ? 0 : 1 };
 }
 export function timesFor(goal: Goal, day: string): string[] {
   if (personaId() !== "cleuza") return GOAL_TIMES[goal];
+  if (day >= CLEUZA_2027 && goal !== "Canal") return CLEUZA_WEEK[goal][weekday(day)];
   if (goal === "Reels") {
     if (day >= CLEUZA_REELS_18H) return ["18:00"];
     return [[0, 6].includes(weekday(day)) ? "14:30" : "13:00"];
@@ -237,7 +257,7 @@ export async function goalsNotice(which: "hoje" | "amanha"): Promise<string> {
   const holes = days.slice(which === "hoje" ? 1 : 2).filter((d) => !d.complete).slice(0, 4);
   const lines = [
     `📅 Metas do dia — ${which === "hoje" ? "hoje" : "amanhã"} (${WEEKDAY(target.day)}): ${missingText(target)}`,
-    `Aprovados: Feed ${target.counts.Feed}/3 · Stories ${target.counts.Stories}/3 · Reels ${target.counts.Reels}/1 · Canal VIP +18 ${target.counts.Canal}/1`,
+    `Aprovados: Feed ${target.counts.Feed}/${target.goal.Feed} · Stories ${target.counts.Stories}/${target.goal.Stories} · Reels ${target.counts.Reels}/${target.goal.Reels} · Canal VIP +18 ${target.counts.Canal}/${target.goal.Canal}`,
   ];
   if (holes.length) lines.push("", "Próximos dias com buraco:", ...holes.map((d) => `• ${WEEKDAY(d.day)}: ${missingText(d)}`));
   else lines.push("", "Os próximos dias estão completos 👏");

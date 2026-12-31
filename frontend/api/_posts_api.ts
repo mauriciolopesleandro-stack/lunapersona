@@ -278,13 +278,13 @@ export async function decidePost(id: string, version: unknown, decision: "approv
 // resto comeca o dia seguinte. So contam os Stories ja aprovados (o que ainda
 // espera aprovacao entra na sequencia quando for aprovado). Publicacao so de
 // Stories com varias fotos vira uma por foto, todas ja aprovadas por ele.
-const STORIES_PER_DAY = 3;
+// quantidade e horarios de cada dia: goalsFor/timesFor (_metas.ts)
 const SP_TZ = "America/Sao_Paulo";
 const SP_OFFSET = "-03:00";
 export type SpreadPost = PostRow & { storiesTimes?: string[] };
 
 async function storiesSlots(count: number, excludeId: string): Promise<string[]> {
-  const { GOAL_TIMES, todayInBrazil } = await import("./_metas.js");
+  const { goalsFor, timesFor, todayInBrazil } = await import("./_metas.js");
   const start = todayInBrazil();
   const from = new Date(Date.parse(`${start}T00:00:00${SP_OFFSET}`) - 1000).toISOString();
   const posts = await dbSelect<{ id: string; scheduled_at: string }>(
@@ -311,8 +311,8 @@ async function storiesSlots(count: number, excludeId: string): Promise<string[]>
   const out: string[] = [];
   for (let i = 0; i < 120 && out.length < count; i++) {
     const day = new Date(Date.parse(`${start}T12:00:00${SP_OFFSET}`) + i * 86400_000).toLocaleDateString("sv-SE", { timeZone: SP_TZ });
-    for (const time of GOAL_TIMES.Stories) {
-      if (out.length >= count || (used.get(day) ?? 0) >= STORIES_PER_DAY) break;
+    for (const time of timesFor("Stories", day)) {
+      if (out.length >= count || (used.get(day) ?? 0) >= goalsFor(day).Stories) break;
       const at = Date.parse(`${day}T${time}:00${SP_OFFSET}`);
       if (at < soon || taken.has(`${day} ${time}`)) continue;
       out.push(new Date(at).toISOString());
